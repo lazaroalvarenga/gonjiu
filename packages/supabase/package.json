@@ -1,0 +1,24 @@
+{
+  "name": "@gonjiu/supabase",
+  "version": "0.1.0",
+  "private": true,
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsc --watch",
+    "lint": "eslint src --ext .ts",
+    "typecheck": "tsc --noEmit",
+    "clean": "rm -rf dist",
+    "supabase:gen": "echo 'Para Local: supabase gen types typescript --local > src/database.types.ts' && echo 'Para Cloud: supabase gen types typescript --linked > src/database.types.ts'",
+    "supabase:gen:local": "supabase gen types typescript --local > src/database.types.ts",
+    "supabase:gen:cloud": "supabase gen types typescript --linked > src/database.types.ts"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.39.0"
+  },
+  "devDependencies": {
+    "@gonjiu/config": "workspace:*",
+    "typescript": "^5.3.3"
+  }
+}

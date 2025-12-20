@@ -1,0 +1,29 @@
+{
+  "expo": {
+    "name": "Gonjiu Mobile",
+    "slug": "gonjiu-mobile",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "splash": {
+      "resizeMode": "contain",
+      "backgroundColor": "#6366f1"
+    },
+    "assetBundlePatterns": ["**/*"],
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.gonjiu.mobile"
+    },
+    "android": {
+      "package": "com.gonjiu.mobile"
+    },
+    "web": {
+      "bundler": "metro"
+    },
+    "plugins": ["expo-router"],
+    "scheme": "gonjiu",
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}

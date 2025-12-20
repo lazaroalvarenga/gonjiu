@@ -1,0 +1,54 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# Testing
+coverage/
+
+# Production
+dist/
+build/
+.next/
+.expo/
+.expo-shared/
+
+# Misc
+.DS_Store
+*.pem
+
+# Debug
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Local env files
+.env
+.env*.local
+.env.development.local
+.env.test.local
+.env.production.local
+# Exceções: arquivos .example podem ser commitados (são apenas exemplos)
+!.env.local.example
+!env.cloud.example
+
+# Vercel
+.vercel
+
+# Turbo
+.turbo
+
+# Supabase
+.branches
+.temp
+supabase/.branches
+supabase/.temp
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+

@@ -1,0 +1,314 @@
+import { z } from 'zod';
+
+// Enums
+export const RoleSchema = z.enum(['student', 'guardian', 'admin']);
+export type Role = z.infer<typeof RoleSchema>;
+
+export const SubscriptionStatusSchema = z.enum([
+  'active',
+  'past_due',
+  'canceled',
+]);
+export type SubscriptionStatus = z.infer<typeof SubscriptionStatusSchema>;
+
+export const InvoiceStatusSchema = z.enum(['open', 'paid', 'overdue']);
+export type InvoiceStatus = z.infer<typeof InvoiceStatusSchema>;
+
+export const PaymentMethodSchema = z.enum(['pix', 'manual']);
+export type PaymentMethod = z.infer<typeof PaymentMethodSchema>;
+
+// Auth
+export const LoginPayloadSchema = z.object({
+  email: z.string().email(),
+  password: z.string().min(6),
+});
+
+export type LoginPayload = z.infer<typeof LoginPayloadSchema>;
+
+// Company
+export const CompanySchema = z.object({
+  id: z.string().uuid(),
+  name: z.string(),
+  pix_key: z.string().nullable(),
+  created_at: z.string(),
+  updated_at: z.string(),
+});
+
+export type Company = z.infer<typeof CompanySchema>;
+
+// Profile
+export const ProfileSchema = z.object({
+  id: z.string().uuid(),
+  company_id: z.string().uuid(),
+  role: RoleSchema,
+  full_name: z.string(),
+  email: z.string().email(),
+  phone: z.string().nullable(),
+  birth_date: z.string().date().nullable(),
+  created_at: z.string(),
+  updated_at: z.string(),
+});
+
+export type Profile = z.infer<typeof ProfileSchema>;
+
+export const CreateProfileSchema = z.object({
+  company_id: z.string().uuid(),
+  role: RoleSchema,
+  full_name: z.string().min(1),
+  email: z.string().email(),
+  phone: z.string().optional(),
+  birth_date: z.string().date().optional(),
+  password: z.string().min(6),
+});
+
+export type CreateProfile = z.infer<typeof CreateProfileSchema>;
+
+// Profile Guardian
+export const ProfileGuardianSchema = z.object({
+  id: z.string().uuid(),
+  guardian_id: z.string().uuid(),
+  student_id: z.string().uuid(),
+  created_at: z.string(),
+});
+
+export type ProfileGuardian = z.infer<typeof ProfileGuardianSchema>;
+
+export const CreateProfileGuardianSchema = z.object({
+  guardian_id: z.string().uuid(),
+  student_id: z.string().uuid(),
+});
+
+export type CreateProfileGuardian = z.infer<typeof CreateProfileGuardianSchema>;
+
+// Graduation Level
+export const GraduationLevelSchema = z.object({
+  id: z.string().uuid(),
+  company_id: z.string().uuid(),
+  name: z.string(),
+  belt_color: z.string(),
+  order_index: z.number().int(),
+  created_at: z.string(),
+});
+
+export type GraduationLevel = z.infer<typeof GraduationLevelSchema>;
+
+export const CreateGraduationLevelSchema = z.object({
+  company_id: z.string().uuid(),
+  name: z.string().min(1),
+  belt_color: z.string().min(1),
+  order_index: z.number().int(),
+});
+
+export type CreateGraduationLevel = z.infer<typeof CreateGraduationLevelSchema>;
+
+// Product
+export const ProductSchema = z.object({
+  id: z.string().uuid(),
+  company_id: z.string().uuid(),
+  name: z.string(),
+  description: z.string().nullable(),
+  active: z.boolean(),
+  created_at: z.string(),
+  updated_at: z.string(),
+});
+
+export type Product = z.infer<typeof ProductSchema>;
+
+export const CreateProductSchema = z.object({
+  company_id: z.string().uuid(),
+  name: z.string().min(1),
+  description: z.string().optional(),
+  active: z.boolean().default(true),
+});
+
+export type CreateProduct = z.infer<typeof CreateProductSchema>;
+
+// Price
+export const PriceSchema = z.object({
+  id: z.string().uuid(),
+  product_id: z.string().uuid(),
+  amount: z.number().int().positive(), // in cents
+  currency: z.string().default('BRL'),
+  interval_type: z.literal('month'),
+  active: z.boolean(),
+  created_at: z.string(),
+  updated_at: z.string(),
+});
+
+export type Price = z.infer<typeof PriceSchema>;
+
+export const CreatePriceSchema = z.object({
+  product_id: z.string().uuid(),
+  amount: z.number().int().positive(), // in cents
+  currency: z.string().default('BRL'),
+  interval_type: z.literal('month'),
+  active: z.boolean().default(true),
+});
+
+export type CreatePrice = z.infer<typeof CreatePriceSchema>;
+
+// Subscription
+export const SubscriptionSchema = z.object({
+  id: z.string().uuid(),
+  profile_id: z.string().uuid(),
+  price_id: z.string().uuid(),
+  status: SubscriptionStatusSchema,
+  current_period_start: z.string(),
+  current_period_end: z.string(),
+  created_at: z.string(),
+  updated_at: z.string(),
+});
+
+export type Subscription = z.infer<typeof SubscriptionSchema>;
+
+export const CreateSubscriptionSchema = z.object({
+  profile_id: z.string().uuid(),
+  price_id: z.string().uuid(),
+  status: SubscriptionStatusSchema.default('active'),
+  current_period_start: z.string(),
+  current_period_end: z.string(),
+});
+
+export type CreateSubscription = z.infer<typeof CreateSubscriptionSchema>;
+
+// Class
+export const ClassSchema = z.object({
+  id: z.string().uuid(),
+  company_id: z.string().uuid(),
+  name: z.string(),
+  description: z.string().nullable(),
+  day_of_week: z.number().int().min(0).max(6), // 0 = Sunday
+  start_time: z.string(), // TIME format
+  end_time: z.string(), // TIME format
+  active: z.boolean(),
+  created_at: z.string(),
+  updated_at: z.string(),
+});
+
+export type Class = z.infer<typeof ClassSchema>;
+
+export const CreateClassSchema = z.object({
+  company_id: z.string().uuid(),
+  name: z.string().min(1),
+  description: z.string().optional(),
+  day_of_week: z.number().int().min(0).max(6),
+  start_time: z.string().regex(/^\d{2}:\d{2}:\d{2}$/), // HH:MM:SS
+  end_time: z.string().regex(/^\d{2}:\d{2}:\d{2}$/), // HH:MM:SS
+  active: z.boolean().default(true),
+});
+
+export type CreateClass = z.infer<typeof CreateClassSchema>;
+
+// Class Occurrence
+export const ClassOccurrenceSchema = z.object({
+  id: z.string().uuid(),
+  class_id: z.string().uuid(),
+  occurrence_date: z.string().date(),
+  start_time: z.string(), // TIME format
+  end_time: z.string(), // TIME format
+  created_at: z.string(),
+});
+
+export type ClassOccurrence = z.infer<typeof ClassOccurrenceSchema>;
+
+export const CreateClassOccurrenceSchema = z.object({
+  class_id: z.string().uuid(),
+  occurrence_date: z.string().date(),
+  start_time: z.string().regex(/^\d{2}:\d{2}:\d{2}$/),
+  end_time: z.string().regex(/^\d{2}:\d{2}:\d{2}$/),
+});
+
+export type CreateClassOccurrence = z.infer<typeof CreateClassOccurrenceSchema>;
+
+// Check-in
+export const CheckInSchema = z.object({
+  id: z.string().uuid(),
+  profile_id: z.string().uuid(),
+  class_occurrence_id: z.string().uuid(),
+  checked_in_at: z.string(),
+  created_at: z.string(),
+});
+
+export type CheckIn = z.infer<typeof CheckInSchema>;
+
+export const CreateCheckInSchema = z.object({
+  profile_id: z.string().uuid(),
+  class_occurrence_id: z.string().uuid(),
+});
+
+export type CreateCheckIn = z.infer<typeof CreateCheckInSchema>;
+
+// Invoice
+export const InvoiceSchema = z.object({
+  id: z.string().uuid(),
+  subscription_id: z.string().uuid(),
+  status: InvoiceStatusSchema,
+  amount: z.number().int().positive(), // in cents
+  currency: z.string().default('BRL'),
+  due_date: z.string().date(),
+  paid_at: z.string().nullable(),
+  payment_method: PaymentMethodSchema.nullable(),
+  pix_key: z.string().nullable(),
+  created_at: z.string(),
+  updated_at: z.string(),
+});
+
+export type Invoice = z.infer<typeof InvoiceSchema>;
+
+export const UpdateInvoiceSchema = z.object({
+  status: InvoiceStatusSchema.optional(),
+  paid_at: z.string().optional(),
+  payment_method: PaymentMethodSchema.optional(),
+  pix_key: z.string().optional(),
+});
+
+export type UpdateInvoice = z.infer<typeof UpdateInvoiceSchema>;
+
+// API Responses
+export const HealthResponseSchema = z.object({
+  status: z.literal('ok'),
+  timestamp: z.string(),
+  uptime: z.number(),
+});
+
+export type HealthResponse = z.infer<typeof HealthResponseSchema>;
+
+// Check-in validation
+export const CheckInValidationSchema = z.object({
+  can_check_in: z.boolean(),
+  reason: z.string().optional(),
+});
+
+export type CheckInValidation = z.infer<typeof CheckInValidationSchema>;
+
+// Auth - Check Email
+export const CheckEmailPayloadSchema = z.object({
+  email: z.string().email(),
+});
+
+export type CheckEmailPayload = z.infer<typeof CheckEmailPayloadSchema>;
+
+export const CheckEmailResponseSchema = z.object({
+  exists: z.boolean(),
+  has_password: z.boolean(),
+  full_name: z.string().optional(),
+});
+
+export type CheckEmailResponse = z.infer<typeof CheckEmailResponseSchema>;
+
+// Auth - Create Password
+export const CreatePasswordPayloadSchema = z.object({
+  email: z.string().email(),
+  password: z.string().min(6),
+});
+
+export type CreatePasswordPayload = z.infer<typeof CreatePasswordPayloadSchema>;
+
+// Auth - Sign Up
+export const SignUpPayloadSchema = z.object({
+  email: z.string().email(),
+  password: z.string().min(6),
+  full_name: z.string().min(2),
+});
+
+export type SignUpPayload = z.infer<typeof SignUpPayloadSchema>;
