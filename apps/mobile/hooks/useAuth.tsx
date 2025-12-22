@@ -17,6 +17,8 @@ interface User {
   role: 'student' | 'guardian' | 'admin';
   company_id: string;
   full_name?: string;
+  phone?: string | null;
+  birth_date?: string | null;
 }
 
 interface Session {
@@ -102,7 +104,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           if (response.ok) {
             // Session is valid - get profile data including avatar_url
             const profile = await response.json();
-            setUser(session.user);
+            setUser({
+              ...session.user,
+              full_name: profile.full_name,
+              phone: profile.phone,
+              birth_date: profile.birth_date,
+            });
             setAvatarUrl(profile.avatar_url || null);
           } else {
             // Session expired or invalid, clear it
@@ -146,6 +153,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       if (response.ok) {
         const profile = await response.json();
+        if (user) {
+          setUser({
+            ...user,
+            full_name: profile.full_name,
+            phone: profile.phone,
+            birth_date: profile.birth_date,
+          });
+        }
         setAvatarUrl(profile.avatar_url || null);
       }
     } catch (error) {
@@ -191,6 +206,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       if (response.ok) {
         const profile = await response.json();
+        setUser({
+          ...userData,
+          full_name: profile.full_name,
+          phone: profile.phone,
+          birth_date: profile.birth_date,
+        });
         setAvatarUrl(profile.avatar_url || null);
       }
     } catch (error) {

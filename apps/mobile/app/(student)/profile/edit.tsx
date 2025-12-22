@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   StyleSheet,
@@ -8,9 +8,10 @@ import {
   Alert,
 } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Screen, Button, Avatar, Header } from '@gonjiu/ui';
+import { Screen, Button, Avatar, Header, Input } from '@gonjiu/ui';
 import { useAuth } from '../../../hooks/useAuth';
 import { useUploadImage } from '../../../hooks/useUploadImage';
+import { useUpdateProfile } from '../../../hooks/useUpdateProfile';
 import { Ionicons } from '@expo/vector-icons';
 
 export default function EditProfileScreen() {
@@ -21,6 +22,90 @@ export default function EditProfileScreen() {
     deleteImage,
     uploading: uploadingImage,
   } = useUploadImage();
+  const { updateProfile, loading: updatingProfile } = useUpdateProfile();
+
+  // Form state
+  const [fullName, setFullName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [birthDate, setBirthDate] = useState('');
+
+  // Initialize form with user data
+  useEffect(() => {
+    if (user) {
+      setFullName(user.full_name || '');
+      setPhone(user.phone || '');
+      setBirthDate(user.birth_date || '');
+    }
+  }, [user]);
+
+  const handleSave = async () => {
+    // Validation
+    if (!fullName.trim()) {
+      Alert.alert('Erro', 'O nome é obrigatório');
+      return;
+    }
+
+    // Format birth date (YYYY-MM-DD)
+    let formattedBirthDate: string | null = null;
+    if (birthDate.trim()) {
+      // If user enters DD/MM/YYYY, convert to YYYY-MM-DD
+      const dateMatch = birthDate.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+      if (dateMatch) {
+        const [, day, month, year] = dateMatch;
+        formattedBirthDate = `${year}-${month}-${day}`;
+      } else {
+        // Assume it's already in YYYY-MM-DD format
+        formattedBirthDate = birthDate.trim();
+      }
+    }
+
+    const result = await updateProfile({
+      full_name: fullName.trim(),
+      phone: phone.trim() || null,
+      birth_date: formattedBirthDate || null,
+    });
+
+    if (result.success) {
+      Alert.alert('Sucesso', 'Perfil atualizado com sucesso!');
+      await refreshUser();
+    } else {
+      Alert.alert(
+        'Erro',
+        result.error || 'Não foi possível atualizar o perfil'
+      );
+    }
+  };
+
+  const formatPhone = (text: string) => {
+    // Remove all non-digits
+    const digits = text.replace(/\D/g, '');
+    // Format as (XX) XXXXX-XXXX
+    if (digits.length <= 10) {
+      return digits.replace(/(\d{2})(\d{4})(\d{0,4})/, '($1) $2-$3').trim();
+    }
+    return digits.replace(/(\d{2})(\d{5})(\d{4})/, '($1) $2-$3');
+  };
+
+  const formatDate = (text: string) => {
+    // Remove all non-digits
+    const digits = text.replace(/\D/g, '');
+    // Format as DD/MM/YYYY
+    if (digits.length <= 2) {
+      return digits;
+    }
+    if (digits.length <= 4) {
+      return `${digits.slice(0, 2)}/${digits.slice(2)}`;
+    }
+    return `${digits.slice(0, 2)}/${digits.slice(2, 4)}/${digits.slice(4, 8)}`;
+  };
+
+  const handlePhoneChange = (text: string) => {
+    setPhone(formatPhone(text));
+  };
+
+  const handleDateChange = (text: string) => {
+    setBirthDate(formatDate(text));
+  };
 
   const handleUploadAvatar = async () => {
     const result = await pickAndUpload('avatar');
@@ -29,7 +114,8 @@ export default function EditProfileScreen() {
       await refreshUser();
       Alert.alert('Sucesso', 'Avatar atualizado com sucesso!');
     } else if (result.error) {
-      Alert.alert('Erro', result.error);
+      // Error message is already specific from useUploadImage
+      Alert.alert('Erro ao fazer upload', result.error);
     }
   };
 
@@ -125,30 +211,80 @@ export default function EditProfileScreen() {
             </View>
           </View>
 
-          {/* User Info */}
-          <View style={styles.infoSection}>
-            <View style={styles.infoRow}>
-              <Text style={styles.infoLabel}>Nome</Text>
-              <Text style={styles.infoValue}>
-                {user?.full_name || 'Não informado'}
+          {/* User Info Form */}
+          <View style={styles.formSection}>
+            <Text style={styles.sectionTitle}>Dados Pessoais</Text>
+
+            <View style={styles.inputGroup}>
+              <Text style={styles.inputLabel}>Nome completo *</Text>
+              <Input
+                value={fullName}
+                onChangeText={setFullName}
+                placeholder="Seu nome completo"
+                editable={!updatingProfile}
+              />
+            </View>
+
+            <View style={styles.inputGroup}>
+              <Text style={styles.inputLabel}>Email</Text>
+              <Input
+                value={user?.email || ''}
+                placeholder="Email"
+                editable={false}
+                style={styles.inputDisabled}
+              />
+              <Text style={styles.inputHint}>
+                O email não pode ser alterado
               </Text>
             </View>
-            <View style={styles.infoRow}>
-              <Text style={styles.infoLabel}>Email</Text>
-              <Text style={styles.infoValue}>
-                {user?.email || 'Não informado'}
-              </Text>
+
+            <View style={styles.inputGroup}>
+              <Text style={styles.inputLabel}>Telefone</Text>
+              <Input
+                value={phone}
+                onChangeText={handlePhoneChange}
+                placeholder="(00) 00000-0000"
+                keyboardType="phone-pad"
+                editable={!updatingProfile}
+              />
             </View>
-            <View style={styles.infoRow}>
-              <Text style={styles.infoLabel}>Função</Text>
-              <Text style={styles.infoValue}>
-                {user?.role === 'admin'
-                  ? 'Administrador'
-                  : user?.role === 'student'
-                    ? 'Aluno'
-                    : 'Responsável'}
-              </Text>
+
+            <View style={styles.inputGroup}>
+              <Text style={styles.inputLabel}>Data de nascimento</Text>
+              <Input
+                value={birthDate}
+                onChangeText={handleDateChange}
+                placeholder="DD/MM/AAAA"
+                keyboardType="numeric"
+                editable={!updatingProfile}
+                maxLength={10}
+              />
             </View>
+
+            <View style={styles.inputGroup}>
+              <Text style={styles.inputLabel}>Função</Text>
+              <Input
+                value={
+                  user?.role === 'admin'
+                    ? 'Administrador'
+                    : user?.role === 'student'
+                      ? 'Aluno'
+                      : 'Responsável'
+                }
+                editable={false}
+                style={styles.inputDisabled}
+              />
+            </View>
+          </View>
+
+          {/* Save Button */}
+          <View style={styles.saveSection}>
+            <Button
+              title={updatingProfile ? 'Salvando...' : 'Salvar alterações'}
+              onPress={handleSave}
+              disabled={updatingProfile}
+              fullWidth
+            />
           </View>
 
           {/* Logout */}
@@ -212,24 +348,29 @@ const styles = StyleSheet.create({
   avatarButtonTextDisabled: {
     color: '#9CA3AF',
   },
-  infoSection: {
+  formSection: {
     marginBottom: 32,
-    gap: 16,
   },
-  infoRow: {
-    paddingBottom: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: '#E5E7EB',
+  inputGroup: {
+    marginBottom: 20,
   },
-  infoLabel: {
+  inputLabel: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#6B7280',
-    marginBottom: 4,
-  },
-  infoValue: {
-    fontSize: 16,
     color: '#111827',
+    marginBottom: 8,
+  },
+  inputHint: {
+    fontSize: 12,
+    color: '#6B7280',
+    marginTop: 4,
+  },
+  inputDisabled: {
+    backgroundColor: '#F3F4F6',
+    color: '#6B7280',
+  },
+  saveSection: {
+    marginBottom: 24,
   },
   logoutSection: {
     marginTop: 'auto',

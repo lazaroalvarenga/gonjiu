@@ -133,12 +133,15 @@ router.post(
 
       // Check if user already exists in Auth
       let authUserId: string;
-      const { data: existingAuthUser } =
-        await supabase.auth.admin.getUserByEmail(payload.email);
+      // List users and find by email (getUserByEmail doesn't exist in admin API)
+      const { data: usersList } = await supabase.auth.admin.listUsers();
+      const existingAuthUser = usersList?.users.find(
+        (u) => u.email === payload.email
+      );
 
-      if (existingAuthUser?.user) {
+      if (existingAuthUser) {
         // User exists in Auth, use existing ID
-        authUserId = existingAuthUser.user.id;
+        authUserId = existingAuthUser.id;
         console.log(`Using existing Auth user: ${authUserId}`);
       } else {
         // Create new user in Supabase Auth
@@ -180,7 +183,7 @@ router.post(
       if (profileError) {
         // If profile creation fails and we created a new auth user, try to clean up
         console.error('Create profile error:', profileError);
-        if (!existingAuthUser?.user) {
+        if (!existingAuthUser) {
           // Only delete if we created the user (not if it already existed)
           await supabase.auth.admin.deleteUser(authUserId);
         }
@@ -196,6 +199,102 @@ router.post(
       }
       console.error('Create profile error:', error);
       res.status(500).json({ error: 'Failed to create profile' });
+    }
+  }
+);
+
+// Update own profile (any authenticated user)
+router.patch(
+  '/me',
+  authenticate,
+  async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+    try {
+      const userId = req.user!.id;
+      const supabaseUrl = process.env.SUPABASE_URL;
+      const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+
+      if (!supabaseUrl || !supabaseKey) {
+        res.status(500).json({ error: 'Server configuration error' });
+        return;
+      }
+
+      const supabase = createServerClient(supabaseUrl, supabaseKey);
+
+      // Get existing profile
+      const { data: existingProfile, error: checkError } = await supabase
+        .from('profiles')
+        .select('id, email')
+        .eq('id', userId)
+        .single();
+
+      if (checkError || !existingProfile) {
+        res.status(404).json({ error: 'Profile not found' });
+        return;
+      }
+
+      // Build update object (only allowed fields - no role, no email change)
+      const updateData: {
+        full_name?: string;
+        phone?: string | null;
+        birth_date?: string | null;
+      } = {};
+
+      if (req.body.full_name !== undefined) {
+        if (
+          typeof req.body.full_name !== 'string' ||
+          req.body.full_name.length === 0
+        ) {
+          res
+            .status(400)
+            .json({ error: 'Full name must be a non-empty string' });
+          return;
+        }
+        updateData.full_name = req.body.full_name;
+      }
+
+      if (req.body.phone !== undefined) {
+        updateData.phone =
+          req.body.phone === null || req.body.phone === ''
+            ? null
+            : req.body.phone;
+      }
+
+      if (req.body.birth_date !== undefined) {
+        if (req.body.birth_date === null || req.body.birth_date === '') {
+          updateData.birth_date = null;
+        } else {
+          // Validate date format
+          const date = new Date(req.body.birth_date);
+          if (isNaN(date.getTime())) {
+            res.status(400).json({ error: 'Invalid birth_date format' });
+            return;
+          }
+          updateData.birth_date = req.body.birth_date;
+        }
+      }
+
+      if (Object.keys(updateData).length === 0) {
+        res.status(400).json({ error: 'No valid fields to update' });
+        return;
+      }
+
+      const { data: profile, error } = await supabase
+        .from('profiles')
+        .update(updateData)
+        .eq('id', userId)
+        .select()
+        .single();
+
+      if (error) {
+        console.error('Update profile error:', error);
+        res.status(500).json({ error: 'Failed to update profile' });
+        return;
+      }
+
+      res.json(profile);
+    } catch (error) {
+      console.error('Update profile error:', error);
+      res.status(500).json({ error: 'Failed to update profile' });
     }
   }
 );

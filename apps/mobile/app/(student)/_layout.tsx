@@ -7,6 +7,7 @@ export default function StudentLayout() {
       <Stack.Screen name="invoices" />
       <Stack.Screen name="invoices/[id]" />
       <Stack.Screen name="classes" />
+      <Stack.Screen name="classes/[id]" />
       <Stack.Screen name="progress" />
       <Stack.Screen name="check-ins" />
       <Stack.Screen name="profile/edit" />

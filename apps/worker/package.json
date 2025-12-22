@@ -10,6 +10,7 @@
     "lint": "eslint src --ext .ts",
     "typecheck": "tsc --noEmit",
     "test": "echo 'No tests yet'",
+    "test:job": "tsx src/test-jobs.ts",
     "clean": "rm -rf dist"
   },
   "dependencies": {
@@ -24,4 +25,3 @@
     "typescript": "^5.3.3"
   }
 }
-

@@ -1,0 +1,59 @@
+name: Worker Jobs
+
+on:
+  schedule:
+    # Diário às 2h UTC (23h BRT no horário padrão, 22h BRT no horário de verão)
+    # Executa: generate-invoices e mark-overdue-invoices
+    - cron: '0 2 * * *'
+        # Semanal aos domingos às 23h UTC (20h BRT no horário padrão, 19h BRT no horário de verão)
+        # Executa: create-class-occurrences
+        - cron: '0 23 * * 0'
+        # Diário às 8h UTC (5h BRT no horário padrão, 4h BRT no horário de verão)
+        # Executa: send-reminders (lembretes de aulas e faturas)
+        - cron: '0 8 * * *'
+    # Mensal no dia 1 às 3h UTC (00h BRT no horário padrão, 23h BRT no horário de verão)
+    # Executa: cleanup-old-data (opcional)
+    - cron: '0 3 1 * *'
+  workflow_dispatch: # Permite execução manual
+
+jobs:
+  run-worker-jobs:
+    name: Run Worker Jobs
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v2
+        with:
+          version: 8
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '18'
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build worker
+        run: cd apps/worker && pnpm build
+
+      - name: Run worker jobs
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: cd apps/worker && pnpm start
+
+      - name: Upload logs (on failure)
+        if: failure()
+        uses: actions/upload-artifact@v3
+        with:
+          name: worker-logs
+          path: |
+            apps/worker/dist/*.log
+            apps/worker/*.log
+          if-no-files-found: ignore

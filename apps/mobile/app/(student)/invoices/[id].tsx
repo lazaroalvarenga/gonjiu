@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React from 'react';
 import {
   View,
   StyleSheet,
@@ -6,35 +6,40 @@ import {
   ScrollView,
   TouchableOpacity,
   Alert,
+  ActivityIndicator,
 } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
-import { Screen, Header, Card, Badge, Button, EmptyState } from '@gonjiu/ui';
+import {
+  Screen,
+  Header,
+  Card,
+  Badge,
+  LoadingBar,
+  EmptyState,
+} from '@gonjiu/ui';
 import { useAuth } from '../../../hooks/useAuth';
+import { useInvoice } from '../../../hooks/useInvoice';
+import { useCompany } from '../../../hooks/useCompany';
+import { InvoiceStatus } from '@gonjiu/types';
 import { Ionicons } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
-
-// Mock data - será substituído por hook real depois
-const MOCK_INVOICE = {
-  id: '1',
-  subscription_id: 'sub_1',
-  amount: 15000, // R$ 150,00 em centavos
-  status: 'open' as const,
-  due_date: '2025-02-15',
-  paid_at: null,
-  created_at: '2025-01-15T10:00:00Z',
-};
-
-const MOCK_PIX_KEY = '11999998888'; // Será buscado da company depois
-
-type InvoiceStatus = 'open' | 'paid' | 'overdue';
+import QRCode from 'react-native-qrcode-svg';
+import { generatePIXQRCodeString } from '../../../src/utils/pixQRCode';
 
 export default function InvoiceDetailsScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { user, avatarUrl } = useAuth();
   const router = useRouter();
+  const {
+    invoice,
+    loading: invoiceLoading,
+    error: invoiceError,
+    refetch,
+  } = useInvoice(id || null);
+  const { company, loading: companyLoading } = useCompany();
 
-  // In a real app, fetch invoice by id
-  const invoice = MOCK_INVOICE;
+  const pixKey = company?.pix_key || invoice?.pix_key || null;
+  const loading = invoiceLoading || companyLoading;
 
   const formatCurrency = (amount: number) => {
     return new Intl.NumberFormat('pt-BR', {
@@ -79,13 +84,68 @@ export default function InvoiceDetailsScreen() {
   };
 
   const handleCopyPix = async () => {
+    if (!pixKey) {
+      Alert.alert('Erro', 'Chave PIX não disponível');
+      return;
+    }
     try {
-      await Clipboard.setStringAsync(MOCK_PIX_KEY);
+      await Clipboard.setStringAsync(pixKey);
       Alert.alert('Sucesso', 'Chave PIX copiada para a área de transferência!');
     } catch (error) {
       Alert.alert('Erro', 'Não foi possível copiar a chave PIX');
     }
   };
+
+  if (loading) {
+    return (
+      <Screen style={styles.container}>
+        <Header
+          title="Detalhes da Fatura"
+          showBackButton
+          onBackPress={() => router.back()}
+          showAvatar
+          avatarProps={{
+            src: avatarUrl || undefined,
+            name: user?.full_name || user?.email || '',
+          }}
+        />
+        <LoadingBar visible={true} />
+        <View style={styles.loadingContainer}>
+          <ActivityIndicator size="large" color="#000000" />
+          <Text style={styles.loadingText}>Carregando fatura...</Text>
+        </View>
+      </Screen>
+    );
+  }
+
+  if (invoiceError || !invoice) {
+    return (
+      <Screen style={styles.container}>
+        <Header
+          title="Detalhes da Fatura"
+          showBackButton
+          onBackPress={() => router.back()}
+          showAvatar
+          avatarProps={{
+            src: avatarUrl || undefined,
+            name: user?.full_name || user?.email || '',
+          }}
+        />
+        <View style={styles.errorContainer}>
+          <EmptyState
+            icon={
+              <Ionicons name="alert-circle-outline" size={48} color="#9CA3AF" />
+            }
+            title="Erro ao carregar fatura"
+            description={invoiceError || 'Fatura não encontrada'}
+          />
+          <TouchableOpacity style={styles.retryButton} onPress={refetch}>
+            <Text style={styles.retryButtonText}>Tentar novamente</Text>
+          </TouchableOpacity>
+        </View>
+      </Screen>
+    );
+  }
 
   return (
     <Screen style={styles.container}>
@@ -113,19 +173,25 @@ export default function InvoiceDetailsScreen() {
         {/* Amount Card */}
         <Card style={styles.amountCard}>
           <Text style={styles.amountLabel}>Valor</Text>
-          <Text style={styles.amountValue}>{formatCurrency(invoice.amount)}</Text>
+          <Text style={styles.amountValue}>
+            {formatCurrency(invoice.amount)}
+          </Text>
         </Card>
 
         {/* Details */}
         <Card style={styles.detailsCard}>
           <View style={styles.detailRow}>
             <Text style={styles.detailLabel}>Data de vencimento</Text>
-            <Text style={styles.detailValue}>{formatDate(invoice.due_date)}</Text>
+            <Text style={styles.detailValue}>
+              {formatDate(invoice.due_date)}
+            </Text>
           </View>
           {invoice.paid_at && (
             <View style={styles.detailRow}>
               <Text style={styles.detailLabel}>Data de pagamento</Text>
-              <Text style={styles.detailValue}>{formatDate(invoice.paid_at)}</Text>
+              <Text style={styles.detailValue}>
+                {formatDate(invoice.paid_at)}
+              </Text>
             </View>
           )}
           <View style={styles.detailRow}>
@@ -147,24 +213,58 @@ export default function InvoiceDetailsScreen() {
               Copie a chave PIX abaixo e faça o pagamento no app do seu banco
             </Text>
 
-            <View style={styles.pixKeyContainer}>
-              <Text style={styles.pixKey}>{MOCK_PIX_KEY}</Text>
-              <TouchableOpacity
-                style={styles.copyButton}
-                onPress={handleCopyPix}
-              >
-                <Ionicons name="copy-outline" size={20} color="#6366F1" />
-                <Text style={styles.copyButtonText}>Copiar</Text>
-              </TouchableOpacity>
-            </View>
+            {pixKey && (
+              <View style={styles.pixKeyContainer}>
+                <Text style={styles.pixKey}>{pixKey}</Text>
+                <TouchableOpacity
+                  style={styles.copyButton}
+                  onPress={handleCopyPix}
+                >
+                  <Ionicons name="copy-outline" size={20} color="#6366F1" />
+                  <Text style={styles.copyButtonText}>Copiar</Text>
+                </TouchableOpacity>
+              </View>
+            )}
+            {!pixKey && (
+              <View style={styles.pixKeyContainer}>
+                <Ionicons
+                  name="information-circle-outline"
+                  size={20}
+                  color="#6B7280"
+                />
+                <Text style={styles.pixKeyPlaceholder}>
+                  Chave PIX não configurada. Entre em contato com a escola para
+                  obter dados de pagamento.
+                </Text>
+              </View>
+            )}
 
-            {/* QR Code Placeholder */}
-            <View style={styles.qrCodePlaceholder}>
-              <Ionicons name="qr-code" size={64} color="#9CA3AF" />
-              <Text style={styles.qrCodeText}>
-                QR Code PIX será implementado em breve
-              </Text>
-            </View>
+            {/* QR Code */}
+            {pixKey ? (
+              <View style={styles.qrCodeContainer}>
+                <QRCode
+                  value={generatePIXQRCodeString({
+                    pixKey,
+                    amount: invoice.amount,
+                    description: `Fatura ${invoice.id.substring(0, 8)}`,
+                    merchantName: company?.name || 'Gonjiu',
+                  })}
+                  size={200}
+                  backgroundColor="#FFFFFF"
+                  color="#000000"
+                />
+                <Text style={styles.qrCodeHint}>
+                  Escaneie com o app do seu banco para pagar via PIX
+                </Text>
+              </View>
+            ) : (
+              <View style={styles.qrCodePlaceholder}>
+                <Ionicons name="qr-code" size={64} color="#9CA3AF" />
+                <Text style={styles.qrCodeText}>
+                  QR Code PIX não disponível
+                </Text>
+              </View>
+            )}
           </Card>
         )}
 
@@ -277,6 +377,16 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: '#6366F1',
   },
+  qrCodeContainer: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 24,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 8,
+    marginTop: 16,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+  },
   qrCodePlaceholder: {
     alignItems: 'center',
     justifyContent: 'center',
@@ -292,6 +402,13 @@ const styles = StyleSheet.create({
     color: '#9CA3AF',
     marginTop: 12,
     textAlign: 'center',
+  },
+  qrCodeHint: {
+    fontSize: 12,
+    color: '#6B7280',
+    marginTop: 16,
+    textAlign: 'center',
+    maxWidth: 200,
   },
   paidCard: {
     alignItems: 'center',
@@ -314,5 +431,37 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: '#15803D',
   },
+  loadingContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: 16,
+  },
+  loadingText: {
+    fontSize: 16,
+    color: '#6B7280',
+  },
+  errorContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 24,
+    gap: 24,
+  },
+  retryButton: {
+    paddingVertical: 12,
+    paddingHorizontal: 24,
+    backgroundColor: '#000000',
+    borderRadius: 8,
+  },
+  retryButtonText: {
+    color: '#FFFFFF',
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  pixKeyPlaceholder: {
+    fontSize: 14,
+    color: '#9CA3AF',
+    fontStyle: 'italic',
+  },
 });
-

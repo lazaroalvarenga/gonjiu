@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
   View,
   StyleSheet,
@@ -6,60 +6,38 @@ import {
   ScrollView,
   TouchableOpacity,
   Alert,
+  ActivityIndicator,
+  RefreshControl,
 } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Screen, Header } from '@gonjiu/ui';
+import { Screen, Header, LoadingBar, EmptyState, Card } from '@gonjiu/ui';
 import { useAuth } from '../../hooks/useAuth';
+import { useInvoices } from '../../hooks/useInvoices';
+import { useCompany } from '../../hooks/useCompany';
+import { InvoiceStatus } from '@gonjiu/types';
 import { Ionicons } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
-
-// Mock data - será substituído por hook real depois
-const MOCK_INVOICES: Array<{
-  id: string;
-  subscription_id: string;
-  amount: number;
-  status: InvoiceStatus;
-  due_date: string;
-  paid_at: string | null;
-  created_at: string;
-}> = [
-  {
-    id: '1',
-    subscription_id: 'sub_1',
-    amount: 15000, // R$ 150,00 em centavos
-    status: 'open',
-    due_date: '2025-02-15',
-    paid_at: null,
-    created_at: '2025-01-15T10:00:00Z',
-  },
-  {
-    id: '2',
-    subscription_id: 'sub_1',
-    amount: 15000,
-    status: 'paid',
-    due_date: '2025-01-15',
-    paid_at: '2025-01-14T18:30:00Z',
-    created_at: '2024-12-15T10:00:00Z',
-  },
-  {
-    id: '3',
-    subscription_id: 'sub_1',
-    amount: 15000,
-    status: 'overdue',
-    due_date: '2024-12-15',
-    paid_at: null,
-    created_at: '2024-11-15T10:00:00Z',
-  },
-];
-
-const MOCK_PIX_KEY = '11999998888'; // Será buscado da company depois
-
-type InvoiceStatus = 'open' | 'paid' | 'overdue';
 
 export default function InvoicesScreen() {
   const { user, avatarUrl } = useAuth();
   const router = useRouter();
   const [filter, setFilter] = useState<'all' | 'open' | 'paid'>('all');
+  const [refreshing, setRefreshing] = useState(false);
+  const {
+    invoices,
+    loading: invoicesLoading,
+    error: invoicesError,
+    refetch,
+  } = useInvoices();
+
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await refetch();
+    setRefreshing(false);
+  };
+  const { company, loading: companyLoading } = useCompany();
+
+  const pixKey = company?.pix_key || null;
 
   const formatCurrency = (amount: number) => {
     return new Intl.NumberFormat('pt-BR', {
@@ -104,21 +82,116 @@ export default function InvoicesScreen() {
   };
 
   const handleCopyPix = async () => {
+    if (!pixKey) {
+      Alert.alert('Erro', 'Chave PIX não disponível');
+      return;
+    }
     try {
-      await Clipboard.setStringAsync(MOCK_PIX_KEY);
+      await Clipboard.setStringAsync(pixKey);
       Alert.alert('Sucesso', 'Chave PIX copiada para a área de transferência!');
     } catch (error) {
       Alert.alert('Erro', 'Não foi possível copiar a chave PIX');
     }
   };
 
-  const filteredInvoices = MOCK_INVOICES.filter((invoice) => {
-    if (filter === 'all') return true;
-    if (filter === 'open')
-      return invoice.status === 'open' || invoice.status === 'overdue';
-    if (filter === 'paid') return invoice.status === 'paid';
-    return true;
-  });
+  const filteredInvoices = useMemo(() => {
+    const filtered = invoices.filter((invoice) => {
+      if (filter === 'all') return true;
+      if (filter === 'open')
+        return invoice.status === 'open' || invoice.status === 'overdue';
+      if (filter === 'paid') return invoice.status === 'paid';
+      return true;
+    });
+
+    // Sort: overdue first, then by due_date (oldest first)
+    return filtered.sort((a, b) => {
+      if (a.status === 'overdue' && b.status !== 'overdue') return -1;
+      if (a.status !== 'overdue' && b.status === 'overdue') return 1;
+      if (a.status === 'overdue' && b.status === 'overdue') {
+        return new Date(a.due_date).getTime() - new Date(b.due_date).getTime();
+      }
+      return new Date(b.due_date).getTime() - new Date(a.due_date).getTime();
+    });
+  }, [invoices, filter]);
+
+  // Group overdue invoices
+  const overdueInvoices = useMemo(() => {
+    return invoices.filter((inv) => inv.status === 'overdue');
+  }, [invoices]);
+
+  const totalOverdue = useMemo(() => {
+    return overdueInvoices.reduce((sum, inv) => sum + inv.amount, 0);
+  }, [overdueInvoices]);
+
+  // Calculate days overdue
+  const getDaysOverdue = (dueDate: string): number => {
+    const due = new Date(dueDate);
+    const now = new Date();
+    const diffTime = now.getTime() - due.getTime();
+    return Math.floor(diffTime / (1000 * 60 * 60 * 24));
+  };
+
+  // Check if invoice was paid recently (within 24 hours)
+  const isPaidRecently = (paidAt: string | null): boolean => {
+    if (!paidAt) return false;
+    const paid = new Date(paidAt);
+    const now = new Date();
+    const diffHours = (now.getTime() - paid.getTime()) / (1000 * 60 * 60);
+    return diffHours < 24;
+  };
+
+  const loading = invoicesLoading || companyLoading;
+
+  if (loading) {
+    return (
+      <Screen style={styles.container}>
+        <Header
+          title="Faturas"
+          showBackButton
+          onBackPress={() => router.back()}
+          showAvatar
+          avatarProps={{
+            src: avatarUrl || undefined,
+            name: user?.full_name || user?.email || '',
+          }}
+        />
+        <LoadingBar visible={true} />
+        <View style={styles.loadingContainer}>
+          <ActivityIndicator size="large" color="#000000" />
+          <Text style={styles.loadingText}>Carregando faturas...</Text>
+        </View>
+      </Screen>
+    );
+  }
+
+  if (invoicesError && invoices.length === 0) {
+    return (
+      <Screen style={styles.container}>
+        <Header
+          title="Faturas"
+          showBackButton
+          onBackPress={() => router.back()}
+          showAvatar
+          avatarProps={{
+            src: avatarUrl || undefined,
+            name: user?.full_name || user?.email || '',
+          }}
+        />
+        <View style={styles.errorContainer}>
+          <EmptyState
+            icon={
+              <Ionicons name="alert-circle-outline" size={48} color="#9CA3AF" />
+            }
+            title="Erro ao carregar faturas"
+            description={invoicesError}
+          />
+          <TouchableOpacity style={styles.retryButton} onPress={refetch}>
+            <Text style={styles.retryButtonText}>Tentar novamente</Text>
+          </TouchableOpacity>
+        </View>
+      </Screen>
+    );
+  }
 
   return (
     <Screen style={styles.container}>
@@ -133,21 +206,31 @@ export default function InvoicesScreen() {
         }}
       />
 
-      <ScrollView contentContainerStyle={styles.scrollContent}>
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+        }
+      >
         {/* PIX Key Section */}
-        <View style={styles.pixSection}>
-          <View style={styles.pixHeader}>
-            <Ionicons name="qr-code-outline" size={24} color="#000000" />
-            <Text style={styles.pixTitle}>Chave PIX</Text>
+        {pixKey && (
+          <View style={styles.pixSection}>
+            <View style={styles.pixHeader}>
+              <Ionicons name="qr-code-outline" size={24} color="#000000" />
+              <Text style={styles.pixTitle}>Chave PIX</Text>
+            </View>
+            <View style={styles.pixContent}>
+              <Text style={styles.pixKey}>{pixKey}</Text>
+              <TouchableOpacity
+                style={styles.copyButton}
+                onPress={handleCopyPix}
+              >
+                <Ionicons name="copy-outline" size={20} color="#6366F1" />
+                <Text style={styles.copyButtonText}>Copiar</Text>
+              </TouchableOpacity>
+            </View>
           </View>
-          <View style={styles.pixContent}>
-            <Text style={styles.pixKey}>{MOCK_PIX_KEY}</Text>
-            <TouchableOpacity style={styles.copyButton} onPress={handleCopyPix}>
-              <Ionicons name="copy-outline" size={20} color="#6366F1" />
-              <Text style={styles.copyButtonText}>Copiar</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
+        )}
 
         {/* Filters */}
         <View style={styles.filtersContainer}>
@@ -201,15 +284,40 @@ export default function InvoicesScreen() {
           </TouchableOpacity>
         </View>
 
+        {/* Overdue Summary */}
+        {overdueInvoices.length > 0 && (
+          <Card style={styles.overdueSummaryCard}>
+            <View style={styles.overdueSummaryHeader}>
+              <Ionicons name="alert-circle" size={24} color="#EF4444" />
+              <View style={styles.overdueSummaryInfo}>
+                <Text style={styles.overdueSummaryTitle}>
+                  {overdueInvoices.length} Fatura(s) Vencida(s)
+                </Text>
+                <Text style={styles.overdueSummaryAmount}>
+                  Total: {formatCurrency(totalOverdue)}
+                </Text>
+              </View>
+            </View>
+            <Text style={styles.overdueSummaryDescription}>
+              Regularize suas faturas para continuar treinando normalmente.
+            </Text>
+          </Card>
+        )}
+
         {/* Invoices List */}
         <View style={styles.invoicesList}>
           {filteredInvoices.length === 0 ? (
-            <View style={styles.emptyState}>
-              <Ionicons name="receipt-outline" size={48} color="#9CA3AF" />
-              <Text style={styles.emptyStateText}>
-                Nenhuma fatura encontrada
-              </Text>
-            </View>
+            <EmptyState
+              icon={
+                <Ionicons name="receipt-outline" size={48} color="#9CA3AF" />
+              }
+              title="Nenhuma fatura encontrada"
+              description={
+                filter === 'all'
+                  ? 'Você ainda não possui faturas.'
+                  : `Nenhuma fatura ${filter === 'open' ? 'pendente' : 'paga'} encontrada.`
+              }
+            />
           ) : (
             filteredInvoices.map((invoice) => (
               <TouchableOpacity
@@ -254,10 +362,30 @@ export default function InvoicesScreen() {
                       color="#EF4444"
                     />
                     <Text style={styles.overdueText}>
-                      Esta fatura está vencida
+                      {(() => {
+                        const days = getDaysOverdue(invoice.due_date);
+                        if (days === 1) return 'Vencida há 1 dia';
+                        if (days > 7)
+                          return `Vencida há ${days} dias - Urgente!`;
+                        return `Vencida há ${days} dias`;
+                      })()}
                     </Text>
                   </View>
                 )}
+
+                {invoice.status === 'paid' &&
+                  isPaidRecently(invoice.paid_at || null) && (
+                    <View style={styles.recentlyPaidBadge}>
+                      <Ionicons
+                        name="checkmark-circle"
+                        size={16}
+                        color="#10B981"
+                      />
+                      <Text style={styles.recentlyPaidText}>
+                        Paga recentemente
+                      </Text>
+                    </View>
+                  )}
               </TouchableOpacity>
             ))
           )}
@@ -342,15 +470,33 @@ const styles = StyleSheet.create({
   invoicesList: {
     gap: 12,
   },
-  emptyState: {
-    alignItems: 'center',
+  loadingContainer: {
+    flex: 1,
     justifyContent: 'center',
-    paddingVertical: 48,
+    alignItems: 'center',
+    gap: 16,
   },
-  emptyStateText: {
+  loadingText: {
     fontSize: 16,
     color: '#6B7280',
-    marginTop: 16,
+  },
+  errorContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 24,
+    gap: 24,
+  },
+  retryButton: {
+    paddingVertical: 12,
+    paddingHorizontal: 24,
+    backgroundColor: '#000000',
+    borderRadius: 8,
+  },
+  retryButtonText: {
+    color: '#FFFFFF',
+    fontSize: 16,
+    fontWeight: '600',
   },
   invoiceCard: {
     backgroundColor: '#FFFFFF',
@@ -403,5 +549,52 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: '#EF4444',
     fontWeight: '500',
+  },
+  overdueSummaryCard: {
+    backgroundColor: '#FEE2E2',
+    borderColor: '#EF4444',
+    borderWidth: 2,
+    marginBottom: 16,
+  },
+  overdueSummaryHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    marginBottom: 8,
+  },
+  overdueSummaryInfo: {
+    flex: 1,
+  },
+  overdueSummaryTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#991B1B',
+    marginBottom: 4,
+  },
+  overdueSummaryAmount: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#EF4444',
+  },
+  overdueSummaryDescription: {
+    fontSize: 14,
+    color: '#991B1B',
+    marginTop: 8,
+  },
+  recentlyPaidBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: '#D1FAE5',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 12,
+    alignSelf: 'flex-start',
+    marginTop: 8,
+  },
+  recentlyPaidText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#065F46',
   },
 });

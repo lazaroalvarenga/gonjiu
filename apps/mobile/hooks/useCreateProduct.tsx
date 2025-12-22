@@ -1,117 +1,50 @@
-import { useForm } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
-import { z } from 'zod';
 import { useState } from 'react';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import { getApiUrl } from '../src/config/api';
-
-const API_URL = getApiUrl();
-
-// Form schema - accepts price as number (will be converted to cents)
-const createProductFormSchema = z.object({
-  productName: z.string().min(1, 'Nome do plano é obrigatório'),
-  productDescription: z.string().optional(),
-  priceAmount: z
-    .string()
-    .min(1, 'Valor do plano é obrigatório')
-    .refine(
-      (val) => {
-        const numbers = val.replace(/\D/g, '');
-        return numbers.length > 0 && parseInt(numbers, 10) > 0;
-      },
-      {
-        message: 'Valor do plano deve ser maior que zero',
-      }
-    ),
-});
-
-type CreateProductFormData = z.infer<typeof createProductFormSchema>;
+import { useAuth } from './useAuth';
+import { CreateProduct } from '@gonjiu/types';
+import { apiRequest } from '../src/utils/apiClient';
 
 export function useCreateProduct() {
+  const { user } = useAuth();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const form = useForm<CreateProductFormData>({
-    resolver: zodResolver(createProductFormSchema),
-    defaultValues: {
-      productName: '',
-      productDescription: '',
-      priceAmount: '',
-    },
-  });
+  const createProduct = async (
+    data: Omit<CreateProduct, 'company_id'>
+  ): Promise<{ success: boolean; productId?: string; error?: string }> => {
+    if (!user || user.role !== 'admin' || !user.company_id) {
+      return { success: false, error: 'Acesso negado' };
+    }
 
-  const onSubmit = async (data: CreateProductFormData) => {
     setLoading(true);
     setError(null);
 
     try {
-      const storedSession = await AsyncStorage.getItem('@gonjiu:session');
-      if (!storedSession) {
-        setError('Não autenticado');
-        setLoading(false);
-        return false;
-      }
-
-      const session = JSON.parse(storedSession);
-
-      // Convert priceAmount (numeric string) to cents
-      const numbers = data.priceAmount.replace(/\D/g, '');
-      const amountInCents = parseInt(numbers, 10);
-
-      // Create product first
-      const productResponse = await fetch(`${API_URL}/products`, {
+      const response = await apiRequest('/products', {
         method: 'POST',
-        headers: {
-          Authorization: `Bearer ${session.accessToken}`,
-          'Content-Type': 'application/json',
-        },
         body: JSON.stringify({
-          name: data.productName.trim(),
-          description: data.productDescription?.trim() || null,
-          active: true,
+          ...data,
+          company_id: user.company_id,
         }),
       });
 
-      if (!productResponse.ok) {
-        const responseData = await productResponse.json();
-        throw new Error(responseData.error || 'Erro ao criar plano');
+      if (!response.ok) {
+        const errorData = response.data as { error?: string };
+        throw new Error(errorData?.error || 'Erro ao criar produto');
       }
 
-      const product = await productResponse.json();
-
-      // Create price for the product
-      const priceResponse = await fetch(`${API_URL}/prices`, {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${session.accessToken}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          product_id: product.id,
-          amount: amountInCents,
-          currency: 'BRL',
-          interval_type: 'month',
-          active: true,
-        }),
-      });
-
-      if (!priceResponse.ok) {
-        const responseData = await priceResponse.json();
-        throw new Error(responseData.error || 'Erro ao criar preço');
-      }
-
-      return true; // Success
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Erro ao salvar');
-      return false;
+      const productData = response.data as { id: string };
+      return { success: true, productId: productData.id };
+    } catch (err: any) {
+      const errorMessage = err.message || 'Erro ao criar produto';
+      setError(errorMessage);
+      return { success: false, error: errorMessage };
     } finally {
       setLoading(false);
     }
   };
 
   return {
-    form,
-    onSubmit,
+    createProduct,
     loading,
     error,
   };

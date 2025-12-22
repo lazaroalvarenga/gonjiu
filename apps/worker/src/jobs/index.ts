@@ -1,6 +1,19 @@
 import { pingJob } from './ping';
 import { generateInvoicesJob } from './generate-invoices';
 import { markOverdueInvoicesJob } from './mark-overdue-invoices';
+import { createClassOccurrencesJob } from './create-class-occurrences';
+import { cleanupOldDataJob } from './cleanup-old-data';
+import { sendRemindersJob } from './send-reminders';
+
+// Exportar jobs individuais para uso em scripts de teste
+export {
+  pingJob,
+  generateInvoicesJob,
+  markOverdueInvoicesJob,
+  createClassOccurrencesJob,
+  cleanupOldDataJob,
+  sendRemindersJob,
+};
 
 export type Job = {
   name: string;
@@ -15,6 +28,18 @@ const jobs: Job[] = [
   {
     name: 'mark-overdue-invoices',
     run: markOverdueInvoicesJob,
+  },
+  {
+    name: 'create-class-occurrences',
+    run: createClassOccurrencesJob,
+  },
+  {
+    name: 'cleanup-old-data',
+    run: cleanupOldDataJob,
+  },
+  {
+    name: 'send-reminders',
+    run: sendRemindersJob,
   },
   {
     name: 'ping',
@@ -34,4 +59,3 @@ export async function runJobs() {
     }
   }
 }
-

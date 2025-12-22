@@ -76,8 +76,43 @@ router.get(
             query = query.in('profile_id', profileIds);
           }
         }
+      } else if (req.user!.role === 'guardian') {
+        // Guardian can see subscriptions of their linked students
+        if (profileId) {
+          // Verify guardian-student relationship
+          const { data: relationship } = await supabase
+            .from('profile_guardians')
+            .select('id')
+            .eq('guardian_id', req.user!.id)
+            .eq('student_id', profileId)
+            .single();
+
+          if (!relationship) {
+            res.status(403).json({ error: 'Forbidden' });
+            return;
+          }
+
+          query = query.eq('profile_id', profileId);
+        } else {
+          // Get all students linked to this guardian
+          const { data: relationships } = await supabase
+            .from('profile_guardians')
+            .select('student_id')
+            .eq('guardian_id', req.user!.id);
+
+          if (relationships && relationships.length > 0) {
+            const studentIds = relationships.map((r) => r.student_id);
+            query = query.in('profile_id', studentIds);
+          } else {
+            // No students linked, return empty array
+            query = query.eq(
+              'profile_id',
+              '00000000-0000-0000-0000-000000000000'
+            ); // Empty result
+          }
+        }
       } else {
-        // Students and guardians only see their own subscriptions
+        // Students only see their own subscriptions
         query = query.eq('profile_id', req.user!.id);
       }
 

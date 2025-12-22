@@ -432,3 +432,348 @@ Se você não solicitou a redefinição de senha, ignore este email. Sua senha p
     };
   }
 }
+
+/**
+ * Send invoice reminder email
+ * @param email - User email address
+ * @param invoiceAmount - Invoice amount in cents
+ * @param dueDate - Invoice due date
+ * @param fullName - User full name (optional)
+ * @param daysUntilDue - Days until due date (negative if overdue)
+ */
+export async function sendInvoiceReminderEmail(
+  email: string,
+  invoiceAmount: number,
+  dueDate: string,
+  fullName?: string,
+  daysUntilDue?: number
+): Promise<{ success: boolean; error?: string }> {
+  try {
+    if (!process.env.RESEND_API_KEY) {
+      console.error('RESEND_API_KEY not configured');
+      return { success: false, error: 'Email service not configured' };
+    }
+
+    const firstName = fullName ? fullName.split(' ')[0] : '';
+    const amount = (invoiceAmount / 100).toLocaleString('pt-BR', {
+      style: 'currency',
+      currency: 'BRL',
+    });
+    const dueDateFormatted = new Date(dueDate).toLocaleDateString('pt-BR');
+    const isOverdue = daysUntilDue !== undefined && daysUntilDue < 0;
+    const subject = isOverdue
+      ? `⚠️ Fatura vencida - ${amount} - Gonjiu`
+      : `Lembrete: Fatura vencendo em ${daysUntilDue} dia${daysUntilDue !== 1 ? 's' : ''} - Gonjiu`;
+
+    const resend = getResendClient();
+
+    const { data, error } = await resend.emails.send({
+      from: FROM_EMAIL,
+      to: email,
+      subject,
+      html: `
+        <!DOCTYPE html>
+        <html dir="ltr" lang="pt-BR">
+          <head>
+            <meta content="text/html; charset=UTF-8" http-equiv="Content-Type"/>
+            <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+            <title>${isOverdue ? 'Fatura Vencida' : 'Lembrete de Fatura'} - Gonjiu</title>
+          </head>
+          <body style="background-color:rgb(255,255,255);font-family:ui-sans-serif, system-ui, sans-serif;color:rgb(12,13,20)">
+            <table align="center" width="100%" border="0" cellPadding="0" cellSpacing="0" role="presentation" style="padding:1.5rem;max-width:37.5em">
+              <tbody>
+                <tr>
+                  <td>
+                    <div style="text-align:left;margin-bottom:2rem">
+                      <h1 style="font-size:1.875rem;font-weight:500;margin:0;color:rgb(12,13,20)">Gonjiu</h1>
+                    </div>
+                    
+                    <h1 style="margin-top:0;font-size:1.875rem;font-weight:500;color:rgb(12,13,20)">
+                      ${firstName ? `Olá, ${firstName}!` : 'Olá!'}
+                    </h1>
+                    
+                    <div style="margin-bottom:2rem">
+                      <p style="font-size:14px;line-height:24px;margin:16px 0;color:rgb(12,13,20)">
+                        ${isOverdue ? 'Sua fatura está vencida.' : `Lembrete: sua fatura vence em ${daysUntilDue} dia${daysUntilDue !== 1 ? 's' : ''}.`}
+                      </p>
+                      
+                      <div style="background-color:${isOverdue ? '#FEF2F2' : '#F0F9FF'};border-left:4px solid ${isOverdue ? '#EF4444' : '#3B82F6'};padding:16px;margin:24px 0;border-radius:4px">
+                        <p style="margin:0;font-size:16px;font-weight:600;color:rgb(12,13,20)">
+                          Valor: ${amount}
+                        </p>
+                        <p style="margin:8px 0 0 0;font-size:14px;color:rgb(107,114,128)">
+                          Vencimento: ${dueDateFormatted}
+                        </p>
+                        ${isOverdue ? `<p style="margin:8px 0 0 0;font-size:14px;color:#EF4444;font-weight:600">Vencida há ${Math.abs(daysUntilDue || 0)} dia${Math.abs(daysUntilDue || 0) !== 1 ? 's' : ''}</p>` : ''}
+                      </div>
+                      
+                      <p style="font-size:14px;line-height:24px;margin:16px 0;color:rgb(12,13,20)">
+                        Acesse o app para visualizar os detalhes e realizar o pagamento.
+                      </p>
+                    </div>
+                    
+                    <hr style="margin:2rem 0;border:none;border-top:1px solid #eaeaea"/>
+                    <p style="font-size:12px;color:rgb(107,114,128);margin:0">
+                      Gonjiu - Gestão de Academias de Jiu-Jitsu
+                    </p>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </body>
+        </html>
+      `,
+      text: `
+${firstName ? `Olá, ${firstName}!` : 'Olá!'}
+
+${isOverdue ? 'Sua fatura está vencida.' : `Lembrete: sua fatura vence em ${daysUntilDue} dia${daysUntilDue !== 1 ? 's' : ''}.`}
+
+Valor: ${amount}
+Vencimento: ${dueDateFormatted}
+${isOverdue ? `Vencida há ${Math.abs(daysUntilDue || 0)} dia${Math.abs(daysUntilDue || 0) !== 1 ? 's' : ''}` : ''}
+
+Acesse o app para visualizar os detalhes e realizar o pagamento.
+
+© ${new Date().getFullYear()} Gonjiu. Todos os direitos reservados.
+      `.trim(),
+    });
+
+    if (error) {
+      console.error('Resend error:', error);
+      return { success: false, error: error.message };
+    }
+
+    console.log('Invoice reminder email sent successfully:', data?.id);
+    return { success: true };
+  } catch (error) {
+    console.error('Error sending invoice reminder email:', error);
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Unknown error',
+    };
+  }
+}
+
+/**
+ * Send class reminder email
+ * @param email - User email address
+ * @param className - Class name
+ * @param classDate - Class date
+ * @param classTime - Class time
+ * @param fullName - User full name (optional)
+ */
+export async function sendClassReminderEmail(
+  email: string,
+  className: string,
+  classDate: string,
+  classTime: string,
+  fullName?: string
+): Promise<{ success: boolean; error?: string }> {
+  try {
+    if (!process.env.RESEND_API_KEY) {
+      console.error('RESEND_API_KEY not configured');
+      return { success: false, error: 'Email service not configured' };
+    }
+
+    const firstName = fullName ? fullName.split(' ')[0] : '';
+    const classDateFormatted = new Date(classDate).toLocaleDateString('pt-BR', {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+    });
+
+    const resend = getResendClient();
+
+    const { data, error } = await resend.emails.send({
+      from: FROM_EMAIL,
+      to: email,
+      subject: `Lembrete: Aula ${className} - Gonjiu`,
+      html: `
+        <!DOCTYPE html>
+        <html dir="ltr" lang="pt-BR">
+          <head>
+            <meta content="text/html; charset=UTF-8" http-equiv="Content-Type"/>
+            <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+            <title>Lembrete de Aula - Gonjiu</title>
+          </head>
+          <body style="background-color:rgb(255,255,255);font-family:ui-sans-serif, system-ui, sans-serif;color:rgb(12,13,20)">
+            <table align="center" width="100%" border="0" cellPadding="0" cellSpacing="0" role="presentation" style="padding:1.5rem;max-width:37.5em">
+              <tbody>
+                <tr>
+                  <td>
+                    <div style="text-align:left;margin-bottom:2rem">
+                      <h1 style="font-size:1.875rem;font-weight:500;margin:0;color:rgb(12,13,20)">Gonjiu</h1>
+                    </div>
+                    
+                    <h1 style="margin-top:0;font-size:1.875rem;font-weight:500;color:rgb(12,13,20)">
+                      ${firstName ? `Olá, ${firstName}!` : 'Olá!'}
+                    </h1>
+                    
+                    <div style="margin-bottom:2rem">
+                      <p style="font-size:14px;line-height:24px;margin:16px 0;color:rgb(12,13,20)">
+                        Lembrete: você tem uma aula chegando!
+                      </p>
+                      
+                      <div style="background-color:#F0F9FF;border-left:4px solid #3B82F6;padding:16px;margin:24px 0;border-radius:4px">
+                        <p style="margin:0;font-size:16px;font-weight:600;color:rgb(12,13,20)">
+                          ${className}
+                        </p>
+                        <p style="margin:8px 0 0 0;font-size:14px;color:rgb(107,114,128)">
+                          ${classDateFormatted} às ${classTime}
+                        </p>
+                      </div>
+                      
+                      <p style="font-size:14px;line-height:24px;margin:16px 0;color:rgb(12,13,20)">
+                        Não esqueça de fazer o check-in quando chegar na academia!
+                      </p>
+                    </div>
+                    
+                    <hr style="margin:2rem 0;border:none;border-top:1px solid #eaeaea"/>
+                    <p style="font-size:12px;color:rgb(107,114,128);margin:0">
+                      Gonjiu - Gestão de Academias de Jiu-Jitsu
+                    </p>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </body>
+        </html>
+      `,
+      text: `
+${firstName ? `Olá, ${firstName}!` : 'Olá!'}
+
+Lembrete: você tem uma aula chegando!
+
+${className}
+${classDateFormatted} às ${classTime}
+
+Não esqueça de fazer o check-in quando chegar na academia!
+
+© ${new Date().getFullYear()} Gonjiu. Todos os direitos reservados.
+      `.trim(),
+    });
+
+    if (error) {
+      console.error('Resend error:', error);
+      return { success: false, error: error.message };
+    }
+
+    console.log('Class reminder email sent successfully:', data?.id);
+    return { success: true };
+  } catch (error) {
+    console.error('Error sending class reminder email:', error);
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Unknown error',
+    };
+  }
+}
+
+/**
+ * Send graduation notification email
+ * @param email - User email address
+ * @param graduationLevel - New graduation level
+ * @param fullName - User full name (optional)
+ * @param isGuardian - If true, this is for a guardian (their child graduated)
+ * @param studentName - Student name (if isGuardian is true)
+ */
+export async function sendGraduationNotificationEmail(
+  email: string,
+  graduationLevel: string,
+  fullName?: string,
+  isGuardian: boolean = false,
+  studentName?: string
+): Promise<{ success: boolean; error?: string }> {
+  try {
+    if (!process.env.RESEND_API_KEY) {
+      console.error('RESEND_API_KEY not configured');
+      return { success: false, error: 'Email service not configured' };
+    }
+
+    const firstName = fullName ? fullName.split(' ')[0] : '';
+    const subject = isGuardian
+      ? `🎉 ${studentName || 'Seu filho'} foi graduado para ${graduationLevel}! - Gonjiu`
+      : `🎉 Parabéns! Você foi graduado para ${graduationLevel}! - Gonjiu`;
+
+    const resend = getResendClient();
+
+    const { data, error } = await resend.emails.send({
+      from: FROM_EMAIL,
+      to: email,
+      subject,
+      html: `
+        <!DOCTYPE html>
+        <html dir="ltr" lang="pt-BR">
+          <head>
+            <meta content="text/html; charset=UTF-8" http-equiv="Content-Type"/>
+            <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+            <title>Graduação - Gonjiu</title>
+          </head>
+          <body style="background-color:rgb(255,255,255);font-family:ui-sans-serif, system-ui, sans-serif;color:rgb(12,13,20)">
+            <table align="center" width="100%" border="0" cellPadding="0" cellSpacing="0" role="presentation" style="padding:1.5rem;max-width:37.5em">
+              <tbody>
+                <tr>
+                  <td>
+                    <div style="text-align:left;margin-bottom:2rem">
+                      <h1 style="font-size:1.875rem;font-weight:500;margin:0;color:rgb(12,13,20)">Gonjiu</h1>
+                    </div>
+                    
+                    <h1 style="margin-top:0;font-size:1.875rem;font-weight:500;color:rgb(12,13,20)">
+                      ${firstName ? `Olá, ${firstName}!` : 'Olá!'}
+                    </h1>
+                    
+                    <div style="margin-bottom:2rem">
+                      <p style="font-size:14px;line-height:24px;margin:16px 0;color:rgb(12,13,20)">
+                        ${isGuardian ? `Temos uma ótima notícia! ${studentName || 'Seu filho'} foi graduado!` : 'Parabéns! Você foi graduado!'}
+                      </p>
+                      
+                      <div style="background-color:#F0FDF4;border-left:4px solid #10B981;padding:16px;margin:24px 0;border-radius:4px">
+                        <p style="margin:0;font-size:16px;font-weight:600;color:rgb(12,13,20)">
+                          🎉 Nova Graduação: ${graduationLevel}
+                        </p>
+                      </div>
+                      
+                      <p style="font-size:14px;line-height:24px;margin:16px 0;color:rgb(12,13,20)">
+                        ${isGuardian ? 'Acesse o app para ver os detalhes da graduação.' : 'Acesse o app para ver seu progresso e histórico de graduações.'}
+                      </p>
+                    </div>
+                    
+                    <hr style="margin:2rem 0;border:none;border-top:1px solid #eaeaea"/>
+                    <p style="font-size:12px;color:rgb(107,114,128);margin:0">
+                      Gonjiu - Gestão de Academias de Jiu-Jitsu
+                    </p>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </body>
+        </html>
+      `,
+      text: `
+${firstName ? `Olá, ${firstName}!` : 'Olá!'}
+
+${isGuardian ? `Temos uma ótima notícia! ${studentName || 'Seu filho'} foi graduado!` : 'Parabéns! Você foi graduado!'}
+
+🎉 Nova Graduação: ${graduationLevel}
+
+${isGuardian ? 'Acesse o app para ver os detalhes da graduação.' : 'Acesse o app para ver seu progresso e histórico de graduações.'}
+
+© ${new Date().getFullYear()} Gonjiu. Todos os direitos reservados.
+      `.trim(),
+    });
+
+    if (error) {
+      console.error('Resend error:', error);
+      return { success: false, error: error.message };
+    }
+
+    console.log('Graduation notification email sent successfully:', data?.id);
+    return { success: true };
+  } catch (error) {
+    console.error('Error sending graduation notification email:', error);
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Unknown error',
+    };
+  }
+}

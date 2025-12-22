@@ -1,82 +1,75 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
   View,
   StyleSheet,
   Text,
   ScrollView,
   TouchableOpacity,
+  ActivityIndicator,
+  RefreshControl,
 } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Screen, Header, Card, Badge, EmptyState } from '@gonjiu/ui';
+import {
+  Screen,
+  Header,
+  Card,
+  Badge,
+  EmptyState,
+  LoadingBar,
+} from '@gonjiu/ui';
 import { useAuth } from '../../hooks/useAuth';
+import { useClasses } from '../../hooks/useClasses';
+import { useCheckIns } from '../../hooks/useCheckIns';
 import { Ionicons } from '@expo/vector-icons';
-
-// Mock data - será substituído por hook real depois
-const MOCK_CLASSES = [
-  {
-    id: '1',
-    occurrence_date: '2025-01-20',
-    start_time: '19:00',
-    end_time: '20:30',
-    classes: {
-      id: 'class_1',
-      name: 'Jiu-Jitsu Adulto',
-      description: 'Aula de Jiu-Jitsu para adultos',
-    },
-  },
-  {
-    id: '2',
-    occurrence_date: '2025-01-21',
-    start_time: '19:00',
-    end_time: '20:30',
-    classes: {
-      id: 'class_1',
-      name: 'Jiu-Jitsu Adulto',
-      description: 'Aula de Jiu-Jitsu para adultos',
-    },
-  },
-  {
-    id: '3',
-    occurrence_date: '2025-01-22',
-    start_time: '18:00',
-    end_time: '19:00',
-    classes: {
-      id: 'class_2',
-      name: 'Jiu-Jitsu Infantil',
-      description: 'Aula de Jiu-Jitsu para crianças',
-    },
-  },
-  {
-    id: '4',
-    occurrence_date: '2025-01-23',
-    start_time: '19:00',
-    end_time: '20:30',
-    classes: {
-      id: 'class_1',
-      name: 'Jiu-Jitsu Adulto',
-      description: 'Aula de Jiu-Jitsu para adultos',
-    },
-  },
-  {
-    id: '5',
-    occurrence_date: '2025-01-24',
-    start_time: '19:00',
-    end_time: '20:30',
-    classes: {
-      id: 'class_1',
-      name: 'Jiu-Jitsu Adulto',
-      description: 'Aula de Jiu-Jitsu para adultos',
-    },
-  },
-];
 
 export default function ClassesScreen() {
   const { user, avatarUrl } = useAuth();
   const router = useRouter();
   const [selectedWeek, setSelectedWeek] = useState(0);
+  const [refreshing, setRefreshing] = useState(false);
 
-  // Mock check-ins - will be replaced with real data
-  const mockCheckIns = ['1', '2']; // IDs of classes with check-in
+  // Calculate week dates
+  const { weekStart, weekEnd, startDateStr, endDateStr } = useMemo(() => {
+    const today = new Date();
+    const currentWeekStart = new Date(today);
+    currentWeekStart.setDate(today.getDate() - today.getDay()); // Sunday
+    const calculatedWeekStart = new Date(currentWeekStart);
+    calculatedWeekStart.setDate(currentWeekStart.getDate() + selectedWeek * 7);
+    const calculatedWeekEnd = new Date(calculatedWeekStart);
+    calculatedWeekEnd.setDate(calculatedWeekStart.getDate() + 6);
+
+    const startDateStr = calculatedWeekStart.toISOString().split('T')[0];
+    const endDateStr = calculatedWeekEnd.toISOString().split('T')[0];
+
+    return {
+      weekStart: calculatedWeekStart,
+      weekEnd: calculatedWeekEnd,
+      startDateStr,
+      endDateStr,
+    };
+  }, [selectedWeek]);
+
+  // Fetch classes for the selected week
+  const {
+    classes,
+    loading: classesLoading,
+    error: classesError,
+    refetch,
+  } = useClasses(startDateStr, endDateStr);
+
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await refetch();
+    setRefreshing(false);
+  };
+
+  // Fetch check-ins to know which classes have check-in
+  const { checkIns } = useCheckIns();
+
+  // Get list of class occurrence IDs that have check-in
+  const checkedInClassIds = useMemo(() => {
+    return new Set(checkIns.map((ci) => ci.class_occurrence_id));
+  }, [checkIns]);
 
   const formatDate = (dateString: string): string => {
     const date = new Date(dateString);
@@ -104,24 +97,13 @@ export default function ClassesScreen() {
   };
 
   const formatTime = (timeString: string): string => {
+    // Handle both TIME format (HH:MM:SS) and HH:MM format
     const [hours, minutes] = timeString.split(':');
     return `${hours}:${minutes}`;
   };
 
-  const groupClassesByDate = () => {
-    const grouped: Record<string, typeof MOCK_CLASSES> = {};
-    MOCK_CLASSES.forEach((classItem) => {
-      const date = classItem.occurrence_date;
-      if (!grouped[date]) {
-        grouped[date] = [];
-      }
-      grouped[date].push(classItem);
-    });
-    return grouped;
-  };
-
-  const hasCheckedIn = (classId: string): boolean => {
-    return mockCheckIns.includes(classId);
+  const hasCheckedIn = (classOccurrenceId: string): boolean => {
+    return checkedInClassIds.has(classOccurrenceId);
   };
 
   const isPast = (dateString: string, endTime: string): boolean => {
@@ -129,17 +111,22 @@ export default function ClassesScreen() {
     return classEnd < new Date();
   };
 
-  const groupedClasses = groupClassesByDate();
-  const sortedDates = Object.keys(groupedClasses).sort();
+  // Group classes by date
+  const groupedClasses = useMemo(() => {
+    const grouped: Record<string, typeof classes> = {};
+    classes.forEach((classItem) => {
+      const date = classItem.occurrence_date;
+      if (!grouped[date]) {
+        grouped[date] = [];
+      }
+      grouped[date].push(classItem);
+    });
+    return grouped;
+  }, [classes]);
 
-  // Calculate week navigation
-  const today = new Date();
-  const currentWeekStart = new Date(today);
-  currentWeekStart.setDate(today.getDate() - today.getDay()); // Sunday
-  const weekStart = new Date(currentWeekStart);
-  weekStart.setDate(currentWeekStart.getDate() + selectedWeek * 7);
-  const weekEnd = new Date(weekStart);
-  weekEnd.setDate(weekStart.getDate() + 6);
+  const sortedDates = useMemo(() => {
+    return Object.keys(groupedClasses).sort();
+  }, [groupedClasses]);
 
   const formatWeekRange = () => {
     return `${weekStart.toLocaleDateString('pt-BR', {
@@ -150,6 +137,57 @@ export default function ClassesScreen() {
       month: 'short',
     })}`;
   };
+
+  if (classesLoading) {
+    return (
+      <Screen style={styles.container}>
+        <Header
+          title="Aulas"
+          showBackButton
+          onBackPress={() => router.back()}
+          showAvatar
+          avatarProps={{
+            src: avatarUrl || undefined,
+            name: user?.full_name || user?.email || '',
+          }}
+        />
+        <LoadingBar visible={true} />
+        <View style={styles.loadingContainer}>
+          <ActivityIndicator size="large" color="#000000" />
+          <Text style={styles.loadingText}>Carregando aulas...</Text>
+        </View>
+      </Screen>
+    );
+  }
+
+  if (classesError && classes.length === 0) {
+    return (
+      <Screen style={styles.container}>
+        <Header
+          title="Aulas"
+          showBackButton
+          onBackPress={() => router.back()}
+          showAvatar
+          avatarProps={{
+            src: avatarUrl || undefined,
+            name: user?.full_name || user?.email || '',
+          }}
+        />
+        <View style={styles.errorContainer}>
+          <EmptyState
+            icon={
+              <Ionicons name="alert-circle-outline" size={48} color="#9CA3AF" />
+            }
+            title="Erro ao carregar aulas"
+            description={classesError}
+          />
+          <TouchableOpacity style={styles.retryButton} onPress={refetch}>
+            <Text style={styles.retryButtonText}>Tentar novamente</Text>
+          </TouchableOpacity>
+        </View>
+      </Screen>
+    );
+  }
 
   return (
     <Screen style={styles.container}>
@@ -164,7 +202,12 @@ export default function ClassesScreen() {
         }}
       />
 
-      <ScrollView contentContainerStyle={styles.scrollContent}>
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+        }
+      >
         {/* Week Navigation */}
         <View style={styles.weekNavigation}>
           <TouchableOpacity
@@ -216,42 +259,61 @@ export default function ClassesScreen() {
                 );
 
                 return (
-                  <Card key={classItem.id} style={styles.classCard}>
-                    <View style={styles.classHeader}>
-                      <View style={styles.classInfo}>
-                        <View style={styles.classNameRow}>
-                          <Text style={styles.className}>
-                            {classItem.classes.name}
-                          </Text>
-                          {checkedIn && (
-                            <Badge
-                              label="Check-in"
-                              variant="success"
-                              size="small"
-                            />
-                          )}
-                          {past && !checkedIn && (
-                            <Badge
-                              label="Realizada"
-                              variant="default"
-                              size="small"
-                            />
+                  <TouchableOpacity
+                    key={classItem.id}
+                    onPress={() =>
+                      router.push(`/(student)/classes/${classItem.id}` as any)
+                    }
+                    activeOpacity={0.7}
+                  >
+                    <Card style={styles.classCard}>
+                      <View style={styles.classHeader}>
+                        <View style={styles.classInfo}>
+                          <View style={styles.classNameRow}>
+                            <Text style={styles.className}>
+                              {classItem.classes?.name || 'Aula'}
+                            </Text>
+                            {checkedIn && (
+                              <Badge
+                                label="Check-in"
+                                variant="success"
+                                size="small"
+                              />
+                            )}
+                            {past && !checkedIn && (
+                              <Badge
+                                label="Realizada"
+                                variant="default"
+                                size="small"
+                              />
+                            )}
+                          </View>
+                          {classItem.classes?.description && (
+                            <Text style={styles.classDescription}>
+                              {classItem.classes.description}
+                            </Text>
                           )}
                         </View>
-                        <Text style={styles.classDescription}>
-                          {classItem.classes.description}
+                        <Ionicons
+                          name="chevron-forward"
+                          size={20}
+                          color="#9CA3AF"
+                        />
+                      </View>
+
+                      <View style={styles.classTime}>
+                        <Ionicons
+                          name="time-outline"
+                          size={16}
+                          color="#6B7280"
+                        />
+                        <Text style={styles.timeText}>
+                          {formatTime(classItem.start_time)} -{' '}
+                          {formatTime(classItem.end_time)}
                         </Text>
                       </View>
-                    </View>
-
-                    <View style={styles.classTime}>
-                      <Ionicons name="time-outline" size={16} color="#6B7280" />
-                      <Text style={styles.timeText}>
-                        {formatTime(classItem.start_time)} -{' '}
-                        {formatTime(classItem.end_time)}
-                      </Text>
-                    </View>
-                  </Card>
+                    </Card>
+                  </TouchableOpacity>
                 );
               })}
             </View>
@@ -353,5 +415,33 @@ const styles = StyleSheet.create({
   timeText: {
     fontSize: 14,
     color: '#6B7280',
+  },
+  loadingContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: 16,
+  },
+  loadingText: {
+    fontSize: 16,
+    color: '#6B7280',
+  },
+  errorContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 24,
+    gap: 24,
+  },
+  retryButton: {
+    paddingVertical: 12,
+    paddingHorizontal: 24,
+    backgroundColor: '#000000',
+    borderRadius: 8,
+  },
+  retryButtonText: {
+    color: '#FFFFFF',
+    fontSize: 16,
+    fontWeight: '600',
   },
 });

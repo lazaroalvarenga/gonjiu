@@ -40,8 +40,8 @@ export default function Index() {
     case 'student':
       return <Redirect href="/(student)/home" />;
     case 'guardian':
-      // Guardians see the same home as students (they select which student to view)
-      return <Redirect href="/(student)/home" />;
+      // Guardians first select which student to view
+      return <Redirect href="/(guardian)/select-student" />;
     default:
       // Fallback to login if role is unknown
       return <Redirect href="/login" />;

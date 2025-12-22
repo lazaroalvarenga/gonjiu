@@ -1,160 +1,195 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   View,
   StyleSheet,
   Text,
-  KeyboardAvoidingView,
-  Platform,
   ScrollView,
+  TouchableOpacity,
+  Alert,
 } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Controller } from 'react-hook-form';
-import { Screen, Button, Input, LoadingBar } from '@gonjiu/ui';
+import { Screen, Button, Header, Input, LoadingBar, Card } from '@gonjiu/ui';
+import { Switch } from 'react-native';
+import { useAuth } from '../../../hooks/useAuth';
 import { useCreateProduct } from '../../../hooks/useCreateProduct';
-
-const formatCurrency = (value: string): string => {
-  // Remove tudo exceto números
-  const numbers = value.replace(/\D/g, '');
-  if (!numbers) return '';
-
-  // Converte para centavos e depois para reais
-  const cents = parseInt(numbers, 10);
-  const reais = cents / 100;
-
-  // Formata como moeda
-  return reais.toLocaleString('pt-BR', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  });
-};
+import { useCreatePrice } from '../../../hooks/useCreatePrice';
+import { Ionicons } from '@expo/vector-icons';
 
 export default function CreateProductScreen() {
+  useAuth(); // Keep for auth context
   const router = useRouter();
-  const { form, onSubmit, loading, error } = useCreateProduct();
-  const {
-    control,
-    handleSubmit,
-    watch,
-    setValue,
-    formState: { errors },
-  } = form;
+  const { createProduct, loading: creatingProduct } = useCreateProduct();
+  const { createPrice, loading: creatingPrice } = useCreatePrice();
+  const loading = creatingProduct || creatingPrice;
 
-  const priceAmount = watch('priceAmount');
-  const priceDisplay = priceAmount ? formatCurrency(priceAmount) : '';
+  // Form state
+  const [name, setName] = useState('');
+  const [description, setDescription] = useState('');
+  const [active, setActive] = useState(true);
+  const [priceAmount, setPriceAmount] = useState('');
 
-  const handlePriceChange = (text: string) => {
-    // Remove tudo exceto números e atualiza o valor
+  const formatCurrencyInput = (text: string): string => {
+    // Remove tudo exceto números
     const numbers = text.replace(/\D/g, '');
-    setValue('priceAmount', numbers, { shouldValidate: true });
+    if (!numbers) return '';
+
+    // Converte para centavos e depois para reais
+    const cents = parseInt(numbers, 10);
+    const reais = cents / 100;
+
+    // Formata como moeda
+    return new Intl.NumberFormat('pt-BR', {
+      style: 'currency',
+      currency: 'BRL',
+      minimumFractionDigits: 2,
+    }).format(reais);
   };
 
-  const handleFormSubmit = async (data: any) => {
-    const success = await onSubmit(data);
-    if (success) {
-      router.back();
+  const parseCurrencyToCents = (currencyString: string): number => {
+    // Remove símbolos e converte para centavos
+    const numbers = currencyString.replace(/\D/g, '');
+    return parseInt(numbers, 10) || 0;
+  };
+
+  const handleSubmit = async () => {
+    // Validation
+    if (!name.trim()) {
+      Alert.alert('Erro', 'O nome do produto é obrigatório');
+      return;
     }
+
+    if (!priceAmount.trim()) {
+      Alert.alert('Erro', 'O preço é obrigatório');
+      return;
+    }
+
+    const priceInCents = parseCurrencyToCents(priceAmount);
+    if (priceInCents <= 0) {
+      Alert.alert('Erro', 'O preço deve ser maior que zero');
+      return;
+    }
+
+    // Create product first
+    const productResult = await createProduct({
+      name: name.trim(),
+      description: description.trim() || undefined,
+      active,
+    });
+
+    if (!productResult.success || !productResult.productId) {
+      Alert.alert(
+        'Erro',
+        productResult.error || 'Não foi possível criar o produto'
+      );
+      return;
+    }
+
+    // Then create price
+    const priceResult = await createPrice({
+      product_id: productResult.productId,
+      amount: priceInCents,
+      currency: 'BRL',
+      interval_type: 'month',
+      active: true,
+    });
+
+    if (!priceResult.success) {
+      Alert.alert(
+        'Atenção',
+        'Produto criado, mas não foi possível criar o preço. Você pode adicionar o preço depois.',
+        [
+          {
+            text: 'OK',
+            onPress: () =>
+              router.push(
+                `/(admin)/products/${productResult.productId}` as any
+              ),
+          },
+        ]
+      );
+      return;
+    }
+
+    Alert.alert('Sucesso', 'Produto e preço criados com sucesso!', [
+      {
+        text: 'OK',
+        onPress: () =>
+          router.push(`/(admin)/products/${productResult.productId}` as any),
+      },
+    ]);
   };
 
   return (
     <Screen style={styles.container}>
+      <Header
+        title="Novo Produto"
+        left={
+          <TouchableOpacity onPress={() => router.back()}>
+            <Ionicons name="arrow-back" size={24} color="#111827" />
+          </TouchableOpacity>
+        }
+      />
       <LoadingBar visible={loading} />
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        style={styles.keyboardView}
+      <ScrollView
+        style={styles.scrollView}
+        contentContainerStyle={styles.scrollContent}
       >
-        <ScrollView
-          contentContainerStyle={styles.scrollContent}
-          keyboardShouldPersistTaps="handled"
-        >
-          <View style={styles.content}>
-            <Text style={styles.title}>Criar plano e preço</Text>
-            <Text style={styles.subtitle}>
-              Crie um plano e defina o valor mensal (ex: Mensalidade R$ 150)
-            </Text>
-
-            <View style={styles.inputContainer}>
-              <Text style={styles.label}>Nome do plano</Text>
-              <Controller
-                control={control}
-                name="productName"
-                render={({ field: { onChange, onBlur, value } }) => (
-                  <Input
-                    placeholder="Ex: Mensalidade Jiu-Jitsu"
-                    value={value}
-                    onChangeText={onChange}
-                    onBlur={onBlur}
-                    autoFocus
-                    editable={!loading}
-                    error={!!errors.productName}
-                  />
-                )}
-              />
-              {errors.productName && (
-                <Text style={styles.errorText}>
-                  {errors.productName.message}
-                </Text>
-              )}
-            </View>
-
-            <View style={styles.inputContainer}>
-              <Text style={styles.label}>Descrição (opcional)</Text>
-              <Controller
-                control={control}
-                name="productDescription"
-                render={({ field: { onChange, onBlur, value } }) => (
-                  <Input
-                    placeholder="Ex: Plano mensal de jiu-jitsu"
-                    value={value || ''}
-                    onChangeText={onChange}
-                    onBlur={onBlur}
-                    multiline
-                    numberOfLines={3}
-                    editable={!loading}
-                  />
-                )}
-              />
-            </View>
-
-            <View style={styles.inputContainer}>
-              <Text style={styles.label}>Valor mensal (R$)</Text>
-              <Controller
-                control={control}
-                name="priceAmount"
-                render={({ field: { onBlur } }) => (
-                  <Input
-                    placeholder="150,00"
-                    value={priceDisplay}
-                    onChangeText={handlePriceChange}
-                    onBlur={onBlur}
-                    keyboardType="numeric"
-                    editable={!loading}
-                    error={!!errors.priceAmount}
-                  />
-                )}
-              />
-              {errors.priceAmount && (
-                <Text style={styles.errorText}>
-                  {errors.priceAmount.message}
-                </Text>
-              )}
-              <Text style={styles.hint}>
-                Digite apenas números (ex: 15000 para R$ 150,00)
-              </Text>
-            </View>
-
-            {error && <Text style={styles.errorText}>{error}</Text>}
-
-            <View style={styles.buttonContainer}>
-              <Button
-                title="Criar plano"
-                onPress={handleSubmit(handleFormSubmit)}
-                disabled={loading}
-                fullWidth
-              />
-            </View>
+        <Card padding="medium" style={styles.formCard}>
+          <View style={styles.formSection}>
+            <Text style={styles.label}>Nome do produto *</Text>
+            <Input
+              value={name}
+              onChangeText={setName}
+              placeholder="Ex: Plano Mensal"
+              autoCapitalize="words"
+            />
           </View>
-        </ScrollView>
-      </KeyboardAvoidingView>
+
+          <View style={styles.formSection}>
+            <Text style={styles.label}>Descrição</Text>
+            <Input
+              value={description}
+              onChangeText={setDescription}
+              placeholder="Descrição opcional do produto"
+              multiline
+              numberOfLines={3}
+            />
+          </View>
+
+          <View style={styles.formSection}>
+            <Text style={styles.label}>Preço mensal *</Text>
+            <Input
+              value={priceAmount}
+              onChangeText={(text) => {
+                const formatted = formatCurrencyInput(text);
+                setPriceAmount(formatted);
+              }}
+              placeholder="R$ 0,00"
+              keyboardType="numeric"
+            />
+            <Text style={styles.hint}>Valor que será cobrado mensalmente</Text>
+          </View>
+
+          <View style={styles.formSection}>
+            <View style={styles.switchContainer}>
+              <Text style={styles.label}>Produto ativo</Text>
+              <Switch value={active} onValueChange={setActive} />
+            </View>
+            <Text style={styles.hint}>
+              Produtos inativos não aparecerão para novos alunos
+            </Text>
+          </View>
+        </Card>
+
+        <View style={styles.actionsContainer}>
+          <Button
+            title="Criar produto"
+            onPress={handleSubmit}
+            disabled={loading || !name.trim() || !priceAmount.trim()}
+            fullWidth
+          />
+        </View>
+      </ScrollView>
     </Screen>
   );
 }
@@ -162,51 +197,37 @@ export default function CreateProductScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+    backgroundColor: '#F9FAFB',
   },
-  keyboardView: {
+  scrollView: {
     flex: 1,
   },
   scrollContent: {
-    flexGrow: 1,
     padding: 24,
   },
-  content: {
-    flex: 1,
+  formCard: {
+    marginBottom: 24,
   },
-  title: {
-    fontSize: 24,
-    fontWeight: '600',
-    color: '#111827',
-    marginBottom: 8,
-  },
-  subtitle: {
-    fontSize: 16,
-    color: '#6B7280',
-    marginBottom: 32,
-    lineHeight: 24,
-  },
-  inputContainer: {
+  formSection: {
     marginBottom: 24,
   },
   label: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#374151',
+    color: '#111827',
     marginBottom: 8,
   },
   hint: {
     fontSize: 12,
-    color: '#9CA3AF',
+    color: '#6B7280',
     marginTop: 4,
   },
-  errorText: {
-    fontSize: 14,
-    color: '#EF4444',
-    marginTop: 4,
-    marginBottom: 4,
+  switchContainer: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
   },
-  buttonContainer: {
-    marginTop: 'auto',
-    paddingTop: 24,
+  actionsContainer: {
+    gap: 12,
   },
 });

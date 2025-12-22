@@ -1,84 +1,31 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
   View,
   StyleSheet,
   Text,
   ScrollView,
   TouchableOpacity,
+  ActivityIndicator,
+  RefreshControl,
 } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Screen, Header, Card, Badge, EmptyState } from '@gonjiu/ui';
+import { Screen, Header, Card, EmptyState, LoadingBar } from '@gonjiu/ui';
 import { useAuth } from '../../hooks/useAuth';
+import { useCheckIns } from '../../hooks/useCheckIns';
 import { Ionicons } from '@expo/vector-icons';
-
-// Mock data - será substituído por hook real depois
-const MOCK_CHECK_INS = [
-  {
-    id: '1',
-    class_occurrence_id: 'occ_1',
-    checked_in_at: '2025-01-20T19:05:00Z',
-    class_occurrences: {
-      id: 'occ_1',
-      occurrence_date: '2025-01-20',
-      start_time: '19:00',
-      end_time: '20:30',
-      classes: {
-        id: 'class_1',
-        name: 'Jiu-Jitsu Adulto',
-      },
-    },
-  },
-  {
-    id: '2',
-    class_occurrence_id: 'occ_2',
-    checked_in_at: '2025-01-18T19:02:00Z',
-    class_occurrences: {
-      id: 'occ_2',
-      occurrence_date: '2025-01-18',
-      start_time: '19:00',
-      end_time: '20:30',
-      classes: {
-        id: 'class_1',
-        name: 'Jiu-Jitsu Adulto',
-      },
-    },
-  },
-  {
-    id: '3',
-    class_occurrence_id: 'occ_3',
-    checked_in_at: '2025-01-15T19:10:00Z',
-    class_occurrences: {
-      id: 'occ_3',
-      occurrence_date: '2025-01-15',
-      start_time: '19:00',
-      end_time: '20:30',
-      classes: {
-        id: 'class_1',
-        name: 'Jiu-Jitsu Adulto',
-      },
-    },
-  },
-  {
-    id: '4',
-    class_occurrence_id: 'occ_4',
-    checked_in_at: '2025-01-13T19:00:00Z',
-    class_occurrences: {
-      id: 'occ_4',
-      occurrence_date: '2025-01-13',
-      start_time: '19:00',
-      end_time: '20:30',
-      classes: {
-        id: 'class_1',
-        name: 'Jiu-Jitsu Adulto',
-      },
-    },
-  },
-];
 
 export default function CheckInsHistoryScreen() {
   const { user, avatarUrl } = useAuth();
   const router = useRouter();
   const [filter, setFilter] = useState<'all' | 'week' | 'month'>('all');
+  const [refreshing, setRefreshing] = useState(false);
+  const { checkIns, loading, error, refetch } = useCheckIns();
+
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await refetch();
+    setRefreshing(false);
+  };
 
   const formatDate = (dateString: string): string => {
     const date = new Date(dateString);
@@ -109,33 +56,88 @@ export default function CheckInsHistoryScreen() {
   };
 
   const formatTimeRange = (startTime: string, endTime: string): string => {
-    return `${startTime} - ${endTime}`;
+    // Handle both TIME format (HH:MM:SS) and HH:MM format
+    const start = startTime.split(':').slice(0, 2).join(':');
+    const end = endTime.split(':').slice(0, 2).join(':');
+    return `${start} - ${end}`;
   };
 
-  const filterCheckIns = () => {
+  const filteredCheckIns = useMemo(() => {
     const now = new Date();
     const weekAgo = new Date(now);
     weekAgo.setDate(now.getDate() - 7);
     const monthAgo = new Date(now);
     monthAgo.setMonth(now.getMonth() - 1);
 
-    return MOCK_CHECK_INS.filter((checkIn) => {
+    return checkIns.filter((checkIn) => {
       const checkInDate = new Date(checkIn.checked_in_at);
       if (filter === 'week') return checkInDate >= weekAgo;
       if (filter === 'month') return checkInDate >= monthAgo;
       return true;
     });
-  };
-
-  const filteredCheckIns = filterCheckIns();
+  }, [checkIns, filter]);
 
   const totalCheckIns = filteredCheckIns.length;
-  const weekCheckIns = MOCK_CHECK_INS.filter((checkIn) => {
-    const checkInDate = new Date(checkIn.checked_in_at);
-    const weekAgo = new Date();
-    weekAgo.setDate(weekAgo.getDate() - 7);
-    return checkInDate >= weekAgo;
-  }).length;
+  const weekCheckIns = useMemo(() => {
+    const now = new Date();
+    const weekAgo = new Date(now);
+    weekAgo.setDate(now.getDate() - 7);
+    return checkIns.filter((checkIn) => {
+      const checkInDate = new Date(checkIn.checked_in_at);
+      return checkInDate >= weekAgo;
+    }).length;
+  }, [checkIns]);
+
+  if (loading) {
+    return (
+      <Screen style={styles.container}>
+        <Header
+          title="Histórico de Check-ins"
+          showBackButton
+          onBackPress={() => router.back()}
+          showAvatar
+          avatarProps={{
+            src: avatarUrl || undefined,
+            name: user?.full_name || user?.email || '',
+          }}
+        />
+        <LoadingBar visible={true} />
+        <View style={styles.loadingContainer}>
+          <ActivityIndicator size="large" color="#000000" />
+          <Text style={styles.loadingText}>Carregando check-ins...</Text>
+        </View>
+      </Screen>
+    );
+  }
+
+  if (error && checkIns.length === 0) {
+    return (
+      <Screen style={styles.container}>
+        <Header
+          title="Histórico de Check-ins"
+          showBackButton
+          onBackPress={() => router.back()}
+          showAvatar
+          avatarProps={{
+            src: avatarUrl || undefined,
+            name: user?.full_name || user?.email || '',
+          }}
+        />
+        <View style={styles.errorContainer}>
+          <EmptyState
+            icon={
+              <Ionicons name="alert-circle-outline" size={48} color="#9CA3AF" />
+            }
+            title="Erro ao carregar check-ins"
+            description={error}
+          />
+          <TouchableOpacity style={styles.retryButton} onPress={refetch}>
+            <Text style={styles.retryButtonText}>Tentar novamente</Text>
+          </TouchableOpacity>
+        </View>
+      </Screen>
+    );
+  }
 
   return (
     <Screen style={styles.container}>
@@ -150,7 +152,12 @@ export default function CheckInsHistoryScreen() {
         }}
       />
 
-      <ScrollView contentContainerStyle={styles.scrollContent}>
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+        }
+      >
         {/* Stats Summary */}
         <View style={styles.statsContainer}>
           <Card style={styles.statCard}>
@@ -242,43 +249,58 @@ export default function CheckInsHistoryScreen() {
           />
         ) : (
           <View style={styles.checkInsList}>
-            {filteredCheckIns.map((checkIn) => (
-              <Card key={checkIn.id} style={styles.checkInCard}>
-                <View style={styles.checkInHeader}>
-                  <View style={styles.checkInInfo}>
-                    <Text style={styles.checkInClassName}>
-                      {checkIn.class_occurrences.classes.name}
-                    </Text>
-                    <Text style={styles.checkInDate}>
-                      {formatDate(checkIn.class_occurrences.occurrence_date)}
-                    </Text>
-                  </View>
-                  <Ionicons name="checkmark-circle" size={24} color="#10B981" />
-                </View>
+            {filteredCheckIns.map((checkIn) => {
+              const classOcc = checkIn.class_occurrences;
+              const className = classOcc?.classes?.name || 'Aula';
+              const occurrenceDate = classOcc?.occurrence_date || '';
+              const startTime = classOcc?.start_time || '';
+              const endTime = classOcc?.end_time || '';
 
-                <View style={styles.checkInDetails}>
-                  <View style={styles.checkInDetailRow}>
-                    <Ionicons name="time-outline" size={16} color="#6B7280" />
-                    <Text style={styles.checkInDetailText}>
-                      {formatTimeRange(
-                        checkIn.class_occurrences.start_time,
-                        checkIn.class_occurrences.end_time
+              return (
+                <Card key={checkIn.id} style={styles.checkInCard}>
+                  <View style={styles.checkInHeader}>
+                    <View style={styles.checkInInfo}>
+                      <Text style={styles.checkInClassName}>{className}</Text>
+                      {occurrenceDate && (
+                        <Text style={styles.checkInDate}>
+                          {formatDate(occurrenceDate)}
+                        </Text>
                       )}
-                    </Text>
-                  </View>
-                  <View style={styles.checkInDetailRow}>
+                    </View>
                     <Ionicons
-                      name="checkmark-outline"
-                      size={16}
-                      color="#6B7280"
+                      name="checkmark-circle"
+                      size={24}
+                      color="#10B981"
                     />
-                    <Text style={styles.checkInDetailText}>
-                      Check-in às {formatTime(checkIn.checked_in_at)}
-                    </Text>
                   </View>
-                </View>
-              </Card>
-            ))}
+
+                  <View style={styles.checkInDetails}>
+                    {startTime && endTime && (
+                      <View style={styles.checkInDetailRow}>
+                        <Ionicons
+                          name="time-outline"
+                          size={16}
+                          color="#6B7280"
+                        />
+                        <Text style={styles.checkInDetailText}>
+                          {formatTimeRange(startTime, endTime)}
+                        </Text>
+                      </View>
+                    )}
+                    <View style={styles.checkInDetailRow}>
+                      <Ionicons
+                        name="checkmark-outline"
+                        size={16}
+                        color="#6B7280"
+                      />
+                      <Text style={styles.checkInDetailText}>
+                        Check-in às {formatTime(checkIn.checked_in_at)}
+                      </Text>
+                    </View>
+                  </View>
+                </Card>
+              );
+            })}
           </View>
         )}
       </ScrollView>
@@ -375,5 +397,33 @@ const styles = StyleSheet.create({
   checkInDetailText: {
     fontSize: 14,
     color: '#6B7280',
+  },
+  loadingContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: 16,
+  },
+  loadingText: {
+    fontSize: 16,
+    color: '#6B7280',
+  },
+  errorContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 24,
+    gap: 24,
+  },
+  retryButton: {
+    paddingVertical: 12,
+    paddingHorizontal: 24,
+    backgroundColor: '#000000',
+    borderRadius: 8,
+  },
+  retryButtonText: {
+    color: '#FFFFFF',
+    fontSize: 16,
+    fontWeight: '600',
   },
 });

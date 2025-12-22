@@ -1,210 +1,205 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   View,
   StyleSheet,
   Text,
-  KeyboardAvoidingView,
-  Platform,
   ScrollView,
   TouchableOpacity,
+  Alert,
+  Switch,
 } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Controller } from 'react-hook-form';
-import { Screen, Button, Input, LoadingBar } from '@gonjiu/ui';
+import { Screen, Button, Header, Input, LoadingBar, Card } from '@gonjiu/ui';
+import { useAuth } from '../../../hooks/useAuth';
 import { useCreateClass } from '../../../hooks/useCreateClass';
+import { Ionicons } from '@expo/vector-icons';
 
 const DAYS_OF_WEEK = [
   { value: 0, label: 'Domingo' },
-  { value: 1, label: 'Segunda-feira' },
-  { value: 2, label: 'Terça-feira' },
-  { value: 3, label: 'Quarta-feira' },
-  { value: 4, label: 'Quinta-feira' },
-  { value: 5, label: 'Sexta-feira' },
+  { value: 1, label: 'Segunda' },
+  { value: 2, label: 'Terça' },
+  { value: 3, label: 'Quarta' },
+  { value: 4, label: 'Quinta' },
+  { value: 5, label: 'Sexta' },
   { value: 6, label: 'Sábado' },
 ];
 
-const formatTime = (time: string): string => {
-  // Remove tudo exceto números
-  const numbers = time.replace(/\D/g, '');
-  if (!numbers) return '';
-
-  // Limita a 4 dígitos (HHMM)
-  const limited = numbers.slice(0, 4);
-
-  // Formata como HH:MM
-  if (limited.length <= 2) {
-    return limited;
-  }
-  return `${limited.slice(0, 2)}:${limited.slice(2)}`;
-};
-
 export default function CreateClassScreen() {
+  useAuth(); // Keep for auth context
   const router = useRouter();
-  const { form, onSubmit, loading, error } = useCreateClass();
-  const {
-    control,
-    handleSubmit,
-    watch,
-    setValue,
-    formState: { errors },
-  } = form;
+  const { createClass, loading } = useCreateClass();
 
-  const dayOfWeek = watch('day_of_week');
+  // Form state
+  const [name, setName] = useState('');
+  const [description, setDescription] = useState('');
+  const [dayOfWeek, setDayOfWeek] = useState<number>(1);
+  const [startTime, setStartTime] = useState('');
+  const [endTime, setEndTime] = useState('');
+  const [active, setActive] = useState(true);
 
-  const handleFormSubmit = async (data: any) => {
-    const success = await onSubmit(data);
-    if (success) {
-      router.back();
+  const formatTime = (text: string): string => {
+    // Remove all non-digits
+    const digits = text.replace(/\D/g, '');
+    // Format as HH:MM:SS
+    if (digits.length <= 2) {
+      return digits;
+    }
+    if (digits.length <= 4) {
+      return `${digits.slice(0, 2)}:${digits.slice(2)}:00`;
+    }
+    return `${digits.slice(0, 2)}:${digits.slice(2, 4)}:00`;
+  };
+
+  const handleSubmit = async () => {
+    // Validation
+    if (!name.trim()) {
+      Alert.alert('Erro', 'O nome da aula é obrigatório');
+      return;
+    }
+
+    if (!startTime || !endTime) {
+      Alert.alert('Erro', 'Horário de início e fim são obrigatórios');
+      return;
+    }
+
+    // Ensure times are in HH:MM:SS format
+    const formattedStartTime =
+      startTime.length === 5 ? `${startTime}:00` : startTime;
+    const formattedEndTime = endTime.length === 5 ? `${endTime}:00` : endTime;
+
+    const result = await createClass({
+      name: name.trim(),
+      description: description.trim() || undefined,
+      day_of_week: dayOfWeek,
+      start_time: formattedStartTime,
+      end_time: formattedEndTime,
+      active,
+    });
+
+    if (result.success) {
+      Alert.alert('Sucesso', 'Aula criada com sucesso!', [
+        {
+          text: 'OK',
+          onPress: () => router.back(),
+        },
+      ]);
+    } else {
+      Alert.alert('Erro', result.error || 'Não foi possível criar a aula');
     }
   };
 
   return (
     <Screen style={styles.container}>
+      <Header
+        title="Nova Aula"
+        left={
+          <TouchableOpacity onPress={() => router.back()}>
+            <Ionicons name="arrow-back" size={24} color="#111827" />
+          </TouchableOpacity>
+        }
+      />
       <LoadingBar visible={loading} />
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        style={styles.keyboardView}
+      <ScrollView
+        style={styles.scrollView}
+        contentContainerStyle={styles.scrollContent}
       >
-        <ScrollView
-          contentContainerStyle={styles.scrollContent}
-          keyboardShouldPersistTaps="handled"
-        >
-          <View style={styles.content}>
-            <Text style={styles.title}>Criar aula</Text>
-            <Text style={styles.subtitle}>
-              Defina horários semanais das aulas (ex: Segunda 19h, Quarta 19h)
-            </Text>
+        <Card padding="medium" style={styles.formCard}>
+          <View style={styles.formSection}>
+            <Text style={styles.label}>Nome da aula *</Text>
+            <Input
+              value={name}
+              onChangeText={setName}
+              placeholder="Ex: Jiu-Jitsu Iniciante"
+              autoCapitalize="words"
+            />
+          </View>
 
-            <View style={styles.inputContainer}>
-              <Text style={styles.label}>Nome da aula</Text>
-              <Controller
-                control={control}
-                name="name"
-                render={({ field: { onChange, onBlur, value } }) => (
-                  <Input
-                    placeholder="Ex: Jiu-Jitsu Iniciantes"
-                    value={value}
-                    onChangeText={onChange}
-                    onBlur={onBlur}
-                    autoFocus
-                    editable={!loading}
-                    error={!!errors.name}
-                  />
-                )}
-              />
-              {errors.name && (
-                <Text style={styles.errorText}>{errors.name.message}</Text>
-              )}
-            </View>
+          <View style={styles.formSection}>
+            <Text style={styles.label}>Descrição</Text>
+            <Input
+              value={description}
+              onChangeText={setDescription}
+              placeholder="Descrição opcional da aula"
+              multiline
+              numberOfLines={3}
+            />
+          </View>
 
-            <View style={styles.inputContainer}>
-              <Text style={styles.label}>Descrição (opcional)</Text>
-              <Controller
-                control={control}
-                name="description"
-                render={({ field: { onChange, onBlur, value } }) => (
-                  <Input
-                    placeholder="Ex: Aula para iniciantes"
-                    value={value || ''}
-                    onChangeText={onChange}
-                    onBlur={onBlur}
-                    multiline
-                    numberOfLines={3}
-                    editable={!loading}
-                  />
-                )}
-              />
-            </View>
-
-            <View style={styles.inputContainer}>
-              <Text style={styles.label}>Dia da semana</Text>
-              <View style={styles.dayList}>
-                {DAYS_OF_WEEK.map((day) => (
-                  <TouchableOpacity
-                    key={day.value}
+          <View style={styles.formSection}>
+            <Text style={styles.label}>Dia da semana *</Text>
+            <View style={styles.daysContainer}>
+              {DAYS_OF_WEEK.map((day) => (
+                <TouchableOpacity
+                  key={day.value}
+                  style={[
+                    styles.dayButton,
+                    dayOfWeek === day.value && styles.dayButtonActive,
+                  ]}
+                  onPress={() => setDayOfWeek(day.value)}
+                >
+                  <Text
                     style={[
-                      styles.dayCard,
-                      dayOfWeek === day.value && styles.dayCardSelected,
+                      styles.dayButtonText,
+                      dayOfWeek === day.value && styles.dayButtonTextActive,
                     ]}
-                    onPress={() => setValue('day_of_week', day.value)}
-                    disabled={loading}
                   >
-                    <Text
-                      style={[
-                        styles.dayCardText,
-                        dayOfWeek === day.value && styles.dayCardTextSelected,
-                      ]}
-                    >
-                      {day.label}
-                    </Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
+                    {day.label.slice(0, 3)}
+                  </Text>
+                </TouchableOpacity>
+              ))}
             </View>
+          </View>
 
-            <View style={styles.inputContainer}>
-              <Text style={styles.label}>Horário de início</Text>
-              <Controller
-                control={control}
-                name="start_time"
-                render={({ field: { onChange, onBlur, value } }) => (
-                  <Input
-                    placeholder="19:00"
-                    value={value}
-                    onChangeText={(text) => onChange(formatTime(text))}
-                    onBlur={onBlur}
-                    keyboardType="numeric"
-                    editable={!loading}
-                    maxLength={5}
-                    error={!!errors.start_time}
-                  />
-                )}
+          <View style={styles.timeRow}>
+            <View style={[styles.formSection, styles.timeSection]}>
+              <Text style={styles.label}>Horário início *</Text>
+              <Input
+                value={startTime}
+                onChangeText={(text) => setStartTime(formatTime(text))}
+                placeholder="HH:MM"
+                keyboardType="numeric"
+                maxLength={5}
               />
-              {errors.start_time && (
-                <Text style={styles.errorText}>
-                  {errors.start_time.message}
-                </Text>
-              )}
-              <Text style={styles.hint}>Formato: HH:MM (ex: 19:00)</Text>
             </View>
 
-            <View style={styles.inputContainer}>
-              <Text style={styles.label}>Horário de término</Text>
-              <Controller
-                control={control}
-                name="end_time"
-                render={({ field: { onChange, onBlur, value } }) => (
-                  <Input
-                    placeholder="20:30"
-                    value={value}
-                    onChangeText={(text) => onChange(formatTime(text))}
-                    onBlur={onBlur}
-                    keyboardType="numeric"
-                    editable={!loading}
-                    maxLength={5}
-                    error={!!errors.end_time}
-                  />
-                )}
-              />
-              {errors.end_time && (
-                <Text style={styles.errorText}>{errors.end_time.message}</Text>
-              )}
-              <Text style={styles.hint}>Formato: HH:MM (ex: 20:30)</Text>
-            </View>
-
-            {error && <Text style={styles.errorText}>{error}</Text>}
-
-            <View style={styles.buttonContainer}>
-              <Button
-                title="Criar aula"
-                onPress={handleSubmit(handleFormSubmit)}
-                disabled={loading}
-                fullWidth
+            <View style={[styles.formSection, styles.timeSection]}>
+              <Text style={styles.label}>Horário fim *</Text>
+              <Input
+                value={endTime}
+                onChangeText={(text) => setEndTime(formatTime(text))}
+                placeholder="HH:MM"
+                keyboardType="numeric"
+                maxLength={5}
               />
             </View>
           </View>
-        </ScrollView>
-      </KeyboardAvoidingView>
+
+          <View style={styles.formSection}>
+            <View style={styles.switchRow}>
+              <Text style={styles.label}>Aula ativa</Text>
+              <View style={styles.switchContainer}>
+                <Switch
+                  value={active}
+                  onValueChange={setActive}
+                  trackColor={{ false: '#D1D5DB', true: '#6366F1' }}
+                  thumbColor="#FFFFFF"
+                />
+              </View>
+            </View>
+            <Text style={styles.helperText}>
+              Aulas inativas não aparecem para os alunos
+            </Text>
+          </View>
+        </Card>
+
+        <Button
+          title="Criar aula"
+          onPress={handleSubmit}
+          disabled={loading}
+          fullWidth
+          style={styles.submitButton}
+        />
+      </ScrollView>
     </Screen>
   );
 }
@@ -212,77 +207,74 @@ export default function CreateClassScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+    backgroundColor: '#F9FAFB',
   },
-  keyboardView: {
+  scrollView: {
     flex: 1,
   },
   scrollContent: {
-    flexGrow: 1,
     padding: 24,
+    gap: 24,
   },
-  content: {
-    flex: 1,
+  formCard: {
+    gap: 20,
   },
-  title: {
-    fontSize: 24,
-    fontWeight: '600',
-    color: '#111827',
-    marginBottom: 8,
-  },
-  subtitle: {
-    fontSize: 16,
-    color: '#6B7280',
-    marginBottom: 32,
-    lineHeight: 24,
-  },
-  inputContainer: {
-    marginBottom: 24,
+  formSection: {
+    gap: 8,
   },
   label: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#374151',
-    marginBottom: 8,
+    color: '#111827',
   },
-  hint: {
+  helperText: {
     fontSize: 12,
-    color: '#9CA3AF',
+    color: '#6B7280',
     marginTop: 4,
   },
-  dayList: {
+  daysContainer: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
     gap: 8,
+    flexWrap: 'wrap',
   },
-  dayCard: {
+  dayButton: {
+    paddingVertical: 10,
     paddingHorizontal: 16,
-    paddingVertical: 12,
     borderRadius: 8,
-    backgroundColor: '#F9FAFB',
-    borderWidth: 2,
+    backgroundColor: '#F3F4F6',
+    borderWidth: 1,
     borderColor: '#E5E7EB',
+    minWidth: 60,
+    alignItems: 'center',
   },
-  dayCardSelected: {
-    backgroundColor: '#EEF2FF',
+  dayButtonActive: {
+    backgroundColor: '#6366F1',
     borderColor: '#6366F1',
   },
-  dayCardText: {
+  dayButtonText: {
     fontSize: 14,
     fontWeight: '500',
     color: '#6B7280',
   },
-  dayCardTextSelected: {
-    color: '#6366F1',
-    fontWeight: '600',
+  dayButtonTextActive: {
+    color: '#FFFFFF',
   },
-  errorText: {
-    fontSize: 14,
-    color: '#EF4444',
-    marginTop: 4,
-    marginBottom: 4,
+  timeRow: {
+    flexDirection: 'row',
+    gap: 12,
   },
-  buttonContainer: {
-    marginTop: 'auto',
-    paddingTop: 24,
+  timeSection: {
+    flex: 1,
+  },
+  switchRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  switchContainer: {
+    marginLeft: 16,
+  },
+  submitButton: {
+    marginTop: 8,
   },
 });

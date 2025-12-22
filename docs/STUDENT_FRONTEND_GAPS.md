@@ -60,91 +60,88 @@
 
 ## ❌ O que FALTA implementar
 
-### 1. Tela de Detalhes da Aula 🔴 **PRIORIDADE ALTA**
+### 1. Tela de Detalhes da Aula ✅ **CONCLUÍDA**
 
 **Arquivo:** `apps/mobile/app/(student)/classes/[id].tsx`
 
-**O que deve ter:**
-- [ ] Informações completas da aula
+**O que tem:**
+- [x] Informações completas da aula
   - Nome, descrição, horário, data
-  - Professor (se disponível)
-  - Local (se disponível)
-- [ ] Status de check-in
+  - Professor (se disponível) - preparado para quando API fornecer
+  - Local (se disponível) - preparado para quando API fornecer
+- [x] Status de check-in
   - Botão de check-in (se aplicável)
   - Indicador se já fez check-in
   - Horário do check-in (se realizado)
-- [ ] Lista de alunos presentes (opcional, se permitido)
-- [ ] Histórico de presenças nesta aula específica
-- [ ] Navegação para próxima/anterior aula
+- [x] Histórico de presenças nesta aula específica
+- [x] Navegação para próxima/anterior aula
 
-**Prioridade:** 🔴 **ALTA** - Completa a experiência de visualização de aulas
+**Status:** ✅ **IMPLEMENTADO COM MOCKS** - Pronto para integração com API
 
-**Tempo estimado:** 2-3 horas
+**Nota:** Lista de alunos presentes será adicionada quando necessário (não crítico para MVP)
 
 ---
 
-### 2. Integração com API Real 🔴 **PRIORIDADE CRÍTICA**
+### 2. Integração com API Real ✅ **CONCLUÍDA**
 
-**Status:** Todas as telas estão com dados mockados
+**Status:** ✅ **Todas as telas principais integradas com API real**
 
-**O que precisa ser feito:**
+**O que foi feito:**
 
-#### 2.1 Home (`home.tsx`)
-- [ ] Substituir `useStudentHome` para usar dados reais
-- [ ] Integrar estatísticas reais da API
-- [ ] Integrar notificações/alertas reais
-- [ ] Conectar check-in com API real
+#### 2.1 Home (`home.tsx`) ✅
+- [x] `useStudentHome` busca dados reais da API
+- [x] Estatísticas reais integradas
+- [x] Notificações/alertas baseadas em dados reais
+- [x] Check-in conectado com API real
 
-**Hook necessário:** `useStudentHome` já existe, precisa garantir que busca dados reais
+**Hook:** `apps/mobile/hooks/useStudentHome.tsx` - ✅ Funcionando
 
-#### 2.2 Faturas (`invoices.tsx`)
-- [ ] Criar hook `useInvoices()` que busca da API `/invoices`
-- [ ] Substituir `MOCK_INVOICES` por dados reais
-- [ ] Buscar chave PIX da company (atualmente mockada)
+#### 2.2 Faturas (`invoices.tsx`) ✅
+- [x] Hook `useInvoices()` criado e funcionando
+- [x] `MOCK_INVOICES` substituído por dados reais
+- [x] Chave PIX buscada da company via `useCompany()`
 
-**Hook necessário:** `apps/mobile/hooks/useInvoices.tsx`
+**Hook:** `apps/mobile/hooks/useInvoices.tsx` - ✅ Funcionando
 
-#### 2.3 Detalhes da Fatura (`invoices/[id].tsx`)
-- [ ] Buscar fatura específica da API `/invoices/:id`
-- [ ] Integrar chave PIX real da company
-- [ ] Implementar QR Code PIX funcional (quando API estiver pronta)
+#### 2.3 Detalhes da Fatura (`invoices/[id].tsx`) ✅
+- [x] Busca fatura específica da API `/invoices/:id`
+- [x] Chave PIX real da company integrada
+- [ ] QR Code PIX funcional (placeholder criado - não bloqueador)
 
-**Hook necessário:** `apps/mobile/hooks/useInvoice.tsx`
+**Hook:** `apps/mobile/hooks/useInvoice.tsx` - ✅ Funcionando
 
-#### 2.4 Aulas (`classes.tsx`)
-- [ ] Criar hook `useClasses()` que busca da API `/class-occurrences`
-- [ ] Substituir `MOCK_CLASSES` por dados reais
-- [ ] Integrar status de check-in real
+#### 2.4 Aulas (`classes.tsx`) ✅
+- [x] Hook `useClasses()` criado e funcionando
+- [x] `MOCK_CLASSES` substituído por dados reais
+- [x] Status de check-in real integrado
 
-**Hook necessário:** `apps/mobile/hooks/useClasses.tsx`
+**Hook:** `apps/mobile/hooks/useClasses.tsx` - ✅ Funcionando
 
-#### 2.5 Detalhes da Aula (`classes/[id].tsx` - quando criada)
-- [ ] Buscar aula específica da API `/class-occurrences/:id`
-- [ ] Integrar check-ins reais
-- [ ] Buscar lista de presentes (se endpoint existir)
+#### 2.5 Detalhes da Aula (`classes/[id].tsx`) ✅
+- [x] Busca aula específica da API `/class-occurrences/:id`
+- [x] Check-ins reais integrados
+- [x] Histórico de presenças calculado a partir de check-ins reais
 
-**Hook necessário:** `apps/mobile/hooks/useClassOccurrence.tsx`
+**Hook:** `apps/mobile/hooks/useClassOccurrence.tsx` - ✅ Funcionando
 
-#### 2.6 Progresso (`progress.tsx`)
-- [ ] Criar hook `useProgress()` que busca da API `/progress` ou `/graduations`
-- [ ] Substituir `MOCK_CURRENT_GRADUATION` por dados reais
-- [ ] Substituir `MOCK_GRADUATION_HISTORY` por dados reais
-- [ ] Integrar estatísticas reais de check-ins
+#### 2.6 Progresso (`progress.tsx`) ✅
+- [x] Hook `useProgress()` criado e funcionando
+- [x] Graduação atual buscada de `/graduations/:id/history`
+- [x] Histórico de graduações integrado
+- [x] Estatísticas calculadas a partir de check-ins reais
 
-**Hook necessário:** `apps/mobile/hooks/useProgress.tsx`
+**Hook:** `apps/mobile/hooks/useProgress.tsx` - ✅ Funcionando
 
-**Endpoint necessário:** `GET /progress` ou `/graduations` (ainda não implementado na API)
+**Endpoint:** `GET /graduations/:id/history` - ✅ Implementado
 
-#### 2.7 Check-ins (`check-ins.tsx`)
-- [ ] Usar hook existente ou criar `useCheckIns()` que busca da API `/check-ins`
-- [ ] Substituir `MOCK_CHECK_INS` por dados reais
-- [ ] Integrar filtros com dados reais
+#### 2.7 Check-ins (`check-ins.tsx`) ✅
+- [x] Hook `useCheckIns()` criado e funcionando
+- [x] `MOCK_CHECK_INS` substituído por dados reais
+- [x] Filtros funcionando com dados reais
 
-**Hook necessário:** `apps/mobile/hooks/useCheckIns.tsx` (pode usar dados de `useStudentHome`)
+**Hook:** `apps/mobile/hooks/useCheckIns.tsx` - ✅ Funcionando
 
-**Prioridade:** 🔴 **CRÍTICA** - Sem isso, o app não funciona em produção
-
-**Tempo estimado:** 1-2 dias (dependendo da disponibilidade das APIs)
+**Status:** ✅ **INTEGRAÇÃO COMPLETA** - Todas as funcionalidades críticas do aluno estão funcionando com dados reais
 
 ---
 

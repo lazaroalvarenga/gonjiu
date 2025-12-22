@@ -6,6 +6,8 @@ import {
   ScrollView,
   TouchableOpacity,
   ActivityIndicator,
+  Alert,
+  RefreshControl,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import {
@@ -20,6 +22,8 @@ import {
 } from '@gonjiu/ui';
 import { useAuth } from '../../hooks/useAuth';
 import { useStudentHome } from '../../hooks/useStudentHome';
+import { useInvoices } from '../../hooks/useInvoices';
+import { useNetworkStatusIndicator } from '../../src/hooks/useNetworkStatus';
 import { Ionicons } from '@expo/vector-icons';
 
 export default function StudentHomeScreen() {
@@ -34,7 +38,16 @@ export default function StudentHomeScreen() {
     error,
     refetch,
   } = useStudentHome();
+  const { invoices } = useInvoices();
+  const { OfflineBanner } = useNetworkStatusIndicator();
   const [checkingIn, setCheckingIn] = useState<string | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await refetch();
+    setRefreshing(false);
+  };
 
   const formatDate = (dateString: string): string => {
     const date = new Date(dateString);
@@ -123,15 +136,67 @@ export default function StudentHomeScreen() {
       });
 
       if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.error || 'Erro ao fazer check-in');
+        const errorData = await response.json().catch(() => ({}));
+        const errorMessage = errorData.error || 'Erro ao fazer check-in';
+
+        // Handle specific error cases
+        if (
+          errorMessage.includes('subscription') ||
+          errorMessage.includes('assinatura')
+        ) {
+          Alert.alert(
+            'Check-in não permitido',
+            'Sua assinatura está vencida ou cancelada. Regularize para continuar treinando.',
+            [
+              { text: 'Cancelar', style: 'cancel' },
+              {
+                text: 'Ver faturas',
+                onPress: () => router.push('./invoices' as any),
+              },
+            ]
+          );
+        } else if (
+          errorMessage.includes('já') ||
+          errorMessage.includes('already') ||
+          errorMessage.includes('duplicate')
+        ) {
+          Alert.alert(
+            'Check-in já realizado',
+            'Você já fez check-in nesta aula.',
+            [{ text: 'OK' }]
+          );
+        } else if (
+          errorMessage.includes('horário') ||
+          errorMessage.includes('time') ||
+          errorMessage.includes('30 minutos')
+        ) {
+          Alert.alert(
+            'Check-in não disponível',
+            'O check-in está disponível apenas 30 minutos antes do início da aula.',
+            [{ text: 'OK' }]
+          );
+        } else {
+          Alert.alert('Erro', errorMessage);
+        }
+        return;
       }
 
       // Refresh data
       await refetch();
-    } catch (err) {
+      Alert.alert('Sucesso', 'Check-in realizado com sucesso!');
+    } catch (err: any) {
       console.error('Check-in error:', err);
-      // TODO: Show error toast/alert
+      const errorMessage = err.message || 'Erro ao fazer check-in';
+
+      if (errorMessage.includes('Network') || errorMessage.includes('fetch')) {
+        Alert.alert(
+          'Sem conexão',
+          'Verifique sua conexão com a internet e tente novamente.',
+          [{ text: 'OK' }]
+        );
+      } else {
+        Alert.alert('Erro', errorMessage);
+      }
     } finally {
       setCheckingIn(null);
     }
@@ -167,6 +232,17 @@ export default function StudentHomeScreen() {
     action?: () => void;
   }> = [];
 
+  // Add alert for canceled subscription
+  if (subscription?.status === 'canceled') {
+    mockAlerts.push({
+      id: 'canceled-subscription',
+      type: 'error',
+      message:
+        'Sua assinatura foi cancelada. Entre em contato com a escola para reativar.',
+      action: () => router.push('./invoices' as any),
+    });
+  }
+
   // Add alert for overdue subscription
   if (subscription?.status === 'past_due') {
     mockAlerts.push({
@@ -174,7 +250,7 @@ export default function StudentHomeScreen() {
       type: 'warning',
       message:
         'Sua assinatura está em atraso. Regularize para continuar treinando.',
-      action: () => router.push('./invoices'),
+      action: () => router.push('./invoices' as any),
     });
   }
 
@@ -186,6 +262,25 @@ export default function StudentHomeScreen() {
       type: 'error',
       message:
         'Erro: Você não possui uma assinatura vinculada. Entre em contato com a administração da escola.',
+    });
+  }
+
+  // Add alert for overdue invoices (débitos)
+  const overdueInvoices = invoices.filter((inv) => inv.status === 'overdue');
+  if (overdueInvoices.length > 0) {
+    const totalOverdue = overdueInvoices.reduce(
+      (sum, inv) => sum + inv.amount,
+      0
+    );
+    const totalFormatted = new Intl.NumberFormat('pt-BR', {
+      style: 'currency',
+      currency: 'BRL',
+    }).format(totalOverdue / 100);
+    mockAlerts.push({
+      id: 'overdue-invoices',
+      type: 'error',
+      message: `Você possui ${overdueInvoices.length} fatura(s) vencida(s) totalizando ${totalFormatted}. Regularize para continuar treinando.`,
+      action: () => router.push('./invoices' as any),
     });
   }
 
@@ -237,6 +332,7 @@ export default function StudentHomeScreen() {
           </TouchableOpacity>
         }
       />
+      {OfflineBanner}
       <LoadingBar visible={loading} />
       <ScrollView
         style={styles.scrollView}
@@ -262,42 +358,100 @@ export default function StudentHomeScreen() {
           </View>
 
           {/* Next Class Card */}
-          {nextClass && (
-            <View style={styles.nextClassCard}>
-              <Text style={styles.nextClassLabel}>Próxima aula</Text>
-              <Text style={styles.nextClassName}>
-                {nextClass.classes?.name || 'Aula'}
-              </Text>
-              <View style={styles.nextClassDateTime}>
-                <Ionicons name="calendar-outline" size={16} color="#6B7280" />
-                <Text style={styles.nextClassDateText}>
-                  {formatDate(nextClass.occurrence_date)},{' '}
-                  {formatFullDate(nextClass.occurrence_date)}
-                </Text>
-              </View>
-              <View style={styles.nextClassDateTime}>
-                <Ionicons name="time-outline" size={16} color="#6B7280" />
-                <Text style={styles.nextClassDateText}>
-                  {formatTime(nextClass.start_time)} -{' '}
-                  {formatTime(nextClass.end_time)}
-                </Text>
-              </View>
-              {canCheckIn(nextClass) && (
-                <Button
-                  title="Fazer check-in"
-                  onPress={() => handleCheckIn(nextClass.id)}
-                  disabled={checkingIn === nextClass.id}
-                  fullWidth
-                  style={styles.checkInButton}
-                />
-              )}
-              {hasCheckedIn(nextClass.id) && (
-                <View style={styles.checkedInBadge}>
-                  <Ionicons name="checkmark-circle" size={20} color="#10B981" />
-                  <Text style={styles.checkedInText}>Check-in realizado</Text>
+          {nextClass &&
+            (() => {
+              const classDateTime = new Date(
+                `${nextClass.occurrence_date}T${nextClass.start_time}`
+              );
+              const now = new Date();
+              const hoursUntilClass =
+                (classDateTime.getTime() - now.getTime()) / (1000 * 60 * 60);
+              const isToday = hoursUntilClass < 24 && hoursUntilClass > 0;
+              const isSoon = isToday && hoursUntilClass < 3;
+
+              return (
+                <View
+                  style={[
+                    styles.nextClassCard,
+                    isSoon && styles.nextClassCardUrgent,
+                  ]}
+                >
+                  <View style={styles.nextClassHeader}>
+                    <Text style={styles.nextClassLabel}>Próxima aula</Text>
+                    {isSoon && (
+                      <View style={styles.urgentBadge}>
+                        <Ionicons name="time" size={12} color="#EF4444" />
+                        <Text style={styles.urgentText}>Em breve</Text>
+                      </View>
+                    )}
+                  </View>
+                  <Text style={styles.nextClassName}>
+                    {nextClass.classes?.name || 'Aula'}
+                  </Text>
+                  <View style={styles.nextClassDateTime}>
+                    <Ionicons
+                      name="calendar-outline"
+                      size={16}
+                      color="#6B7280"
+                    />
+                    <Text style={styles.nextClassDateText}>
+                      {formatDate(nextClass.occurrence_date)},{' '}
+                      {formatFullDate(nextClass.occurrence_date)}
+                    </Text>
+                  </View>
+                  <View style={styles.nextClassDateTime}>
+                    <Ionicons name="time-outline" size={16} color="#6B7280" />
+                    <Text style={styles.nextClassDateText}>
+                      {formatTime(nextClass.start_time)} -{' '}
+                      {formatTime(nextClass.end_time)}
+                    </Text>
+                  </View>
+                  {isToday && !hasCheckedIn(nextClass.id) && (
+                    <Text style={styles.checkInReminder}>
+                      💡 Lembre-se de fazer check-in 30 minutos antes
+                    </Text>
+                  )}
+                  {canCheckIn(nextClass) && (
+                    <Button
+                      title="Fazer check-in"
+                      onPress={() => handleCheckIn(nextClass.id)}
+                      disabled={checkingIn === nextClass.id}
+                      fullWidth
+                      style={styles.checkInButton}
+                    />
+                  )}
+                  {hasCheckedIn(nextClass.id) && (
+                    <View style={styles.checkedInBadge}>
+                      <Ionicons
+                        name="checkmark-circle"
+                        size={20}
+                        color="#10B981"
+                      />
+                      <Text style={styles.checkedInText}>
+                        Check-in realizado
+                      </Text>
+                    </View>
+                  )}
                 </View>
-              )}
-            </View>
+              );
+            })()}
+
+          {!nextClass && weekClasses.length === 0 && (
+            <Card style={styles.emptyClassCard}>
+              <Ionicons name="calendar-outline" size={48} color="#9CA3AF" />
+              <Text style={styles.emptyClassTitle}>
+                Nenhuma aula esta semana
+              </Text>
+              <Text style={styles.emptyClassDescription}>
+                Navegue para a próxima semana para ver as aulas disponíveis.
+              </Text>
+              <Button
+                title="Ver todas as aulas"
+                onPress={() => router.push('./classes' as any)}
+                variant="secondary"
+                style={styles.emptyClassButton}
+              />
+            </Card>
           )}
 
           {/* Alerts/Notifications */}
@@ -307,11 +461,13 @@ export default function StudentHomeScreen() {
                 <Card
                   key={alert.id}
                   variant="outlined"
-                  style={[
-                    styles.alertCard,
-                    alert.type === 'warning' ? styles.alertWarning : undefined,
-                    alert.type === 'error' ? styles.alertError : undefined,
-                  ].filter(Boolean)}
+                  style={
+                    [
+                      styles.alertCard,
+                      alert.type === 'warning' ? styles.alertWarning : null,
+                      alert.type === 'error' ? styles.alertError : null,
+                    ].filter(Boolean) as any
+                  }
                 >
                   <View style={styles.alertContent}>
                     <Ionicons
@@ -609,6 +765,56 @@ const styles = StyleSheet.create({
     color: '#10B981',
     marginLeft: 8,
     fontWeight: '500',
+  },
+  nextClassHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  nextClassCardUrgent: {
+    borderColor: '#EF4444',
+    borderWidth: 2,
+  },
+  urgentBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: '#FEE2E2',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 12,
+  },
+  urgentText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#EF4444',
+  },
+  checkInReminder: {
+    fontSize: 12,
+    color: '#F59E0B',
+    marginTop: 12,
+    fontStyle: 'italic',
+  },
+  emptyClassCard: {
+    alignItems: 'center',
+    padding: 32,
+    gap: 16,
+  },
+  emptyClassTitle: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: '#111827',
+    textAlign: 'center',
+  },
+  emptyClassDescription: {
+    fontSize: 14,
+    color: '#6B7280',
+    textAlign: 'center',
+    marginBottom: 8,
+  },
+  emptyClassButton: {
+    marginTop: 8,
   },
   quickActions: {
     flexDirection: 'row',

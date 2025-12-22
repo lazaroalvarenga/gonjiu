@@ -15,6 +15,8 @@ import { classOccurrencesRouter } from './routes/class-occurrences';
 import { companiesRouter } from './routes/companies';
 import { profileGuardiansRouter } from './routes/profile-guardians';
 import { uploadRouter } from './routes/upload';
+import { reportsRouter } from './routes/reports';
+import { notificationsRouter } from './routes/notifications';
 
 dotenv.config();
 
@@ -46,6 +48,8 @@ app.use('/class-occurrences', classOccurrencesRouter);
 app.use('/companies', companiesRouter);
 app.use('/profile-guardians', profileGuardiansRouter);
 app.use('/upload', uploadRouter);
+app.use('/reports', reportsRouter);
+app.use('/notifications', notificationsRouter);
 
 // Root
 app.get('/', (_req: Request, res: Response) => {

@@ -7,7 +7,7 @@ const API_URL = getApiUrl();
 
 export type UploadType = 'avatar' | 'logo';
 
-interface UploadResult {
+export interface UploadResult {
   success: boolean;
   url?: string;
   error?: string;
@@ -30,7 +30,9 @@ export function useUploadImage() {
       const { status } =
         await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (status !== 'granted') {
-        setError('Permissão para acessar galeria negada');
+        setError(
+          'Permissão para acessar galeria negada. Por favor, permita o acesso nas configurações do dispositivo.'
+        );
         return null;
       }
 
@@ -46,10 +48,30 @@ export function useUploadImage() {
         return null;
       }
 
-      return result.assets[0].uri;
+      const imageUri = result.assets[0].uri;
+
+      // Validate image size (5MB = 5 * 1024 * 1024 bytes)
+      const MAX_SIZE = 5 * 1024 * 1024;
+      try {
+        const response = await fetch(imageUri);
+        const blob = await response.blob();
+        if (blob.size > MAX_SIZE) {
+          setError(
+            'Imagem muito grande. Tamanho máximo: 5MB. Por favor, escolha uma imagem menor ou redimensione antes de enviar.'
+          );
+          return null;
+        }
+      } catch (sizeError) {
+        console.warn('Could not check image size:', sizeError);
+        // Continue anyway if we can't check size
+      }
+
+      return imageUri;
     } catch (err) {
       console.error('Error picking image:', err);
-      setError('Erro ao selecionar imagem');
+      const errorMessage =
+        err instanceof Error ? err.message : 'Erro ao selecionar imagem';
+      setError(errorMessage);
       return null;
     }
   };
@@ -98,10 +120,33 @@ export function useUploadImage() {
       });
 
       if (!response.ok) {
-        const errorData = await response.json().catch(() => ({
-          error: 'Erro ao fazer upload',
-        }));
-        throw new Error(errorData.error || 'Erro ao fazer upload');
+        const errorData = await response.json().catch(() => ({}));
+        let errorMessage = errorData.error || 'Erro ao fazer upload';
+
+        // Provide specific error messages
+        if (
+          response.status === 413 ||
+          errorMessage.includes('tamanho') ||
+          errorMessage.includes('size')
+        ) {
+          errorMessage =
+            'Imagem muito grande. Tamanho máximo: 5MB. Por favor, escolha uma imagem menor.';
+        } else if (
+          response.status === 400 ||
+          errorMessage.includes('formato') ||
+          errorMessage.includes('format')
+        ) {
+          errorMessage = 'Formato de imagem não suportado. Use JPG ou PNG.';
+        } else if (response.status === 500) {
+          errorMessage =
+            'Erro no servidor ao fazer upload. Tente novamente em alguns instantes.';
+        } else if (response.status === 401) {
+          errorMessage = 'Sessão expirada. Faça login novamente.';
+        } else if (response.status === 403) {
+          errorMessage = 'Você não tem permissão para fazer upload.';
+        }
+
+        throw new Error(errorMessage);
       }
 
       const data = await response.json();
