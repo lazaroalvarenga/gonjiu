@@ -47,23 +47,25 @@
 - Foco inicial: Escolas de Jiu-Jitsu com turmas infantis
 - ~8.000 academias de Jiu-Jitsu
 - ~60% têm turmas infantis = **~4.800 academias**
-- Preço médio: R$ 49-76/mês por escola (modelo competitivo)
-- **SAM:** R$ 235k - R$ 365k MRR potencial
+- Preço: R$ 82/mês por escola (plano único, ilimitado)
+- **SAM:** R$ 393.6k MRR potencial
 
 **SOM (Serviceable Obtainable Market - 12 meses):**
-- Meta conservadora: 0.5% do SAM = **24 escolas** (mix Starter/Growth)
-- MRR: R$ 1.3k - R$ 2.3k
-- ARR: R$ 15.6k - R$ 27.6k
+- Meta conservadora: 0.5% do SAM = **24 escolas**
+- MRR: R$ 2.0k
+- ARR: R$ 24k
 
 **Meta Realista (12 meses):**
-- 0.9% do SAM = **43 escolas** (35 Starter + 8 Growth)
-- MRR: R$ 2.3k
-- ARR: R$ 27.6k
+- 0.73% do SAM = **35 escolas**
+- MRR: R$ 2.9k
+- ARR: R$ 34.4k
 
 **Meta Agressiva (6 meses):**
-- 1.25% do SAM = **60 escolas** (50 Starter + 10 Growth)
-- MRR: R$ 3.2k
-- ARR: R$ 38.4k
+- 1.04% do SAM = **50 escolas**
+- MRR: R$ 4.1k
+- ARR: R$ 49.2k
+
+**Posicionamento:** 17% mais barato que BJJ Control (R$ 99), posicionamento premium mas acessível
 
 ### 1.2 Análise de Concorrentes
 
@@ -151,29 +153,29 @@
 
 **Fase 1: Early Adopters (Meses 1-3)**
 - 5-10 escolas piloto
-- Preço promocional: R$ 29/mês (40% desconto - Starter)
+- Preço promocional: R$ 49/mês (40% desconto - R$ 82)
 - Feedback intensivo
 - Iteração rápida
 - **Objetivo:** Validar produto e obter casos de sucesso
 
 **Fase 2: Validação (Meses 4-6)**
 - 20-30 escolas
-- Preço: R$ 49/mês (Starter) / R$ 76/mês (Growth)
+- Preço: R$ 82/mês (plano único)
 - Casos de sucesso documentados
 - Referral program
-- **Objetivo:** Escalar com preço competitivo
+- **Objetivo:** Escalar com posicionamento premium acessível
 
 **Fase 3: Crescimento (Meses 7-12)**
 - 50-100 escolas
-- Preço: R$ 49/mês (Starter) / R$ 76/mês (Growth)
+- Preço: R$ 82/mês (plano único)
 - Marketing direcionado
 - Parcerias com federações
 - **Objetivo:** Crescimento sustentável
 
 **Fase 4: Consolidação (Ano 2+)**
 - 100-200 escolas
-- Preço: R$ 59/mês (Starter) / R$ 89/mês (Growth) - Ajuste baseado em mercado
-- Planos premium (futuro)
+- Preço: R$ 99/mês (ajuste baseado em mercado) ou manter R$ 82
+- Planos premium (futuro - features avançadas)
 - **Objetivo:** Otimizar receita e LTV
 
 ---

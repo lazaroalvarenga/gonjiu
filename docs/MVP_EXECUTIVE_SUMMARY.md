@@ -34,11 +34,11 @@ TOTAL MVP:          ████░░░░░░ 40%
 - **SOM (12 meses):** 24-48 escolas (0.5-1% do SAM)
 
 ### Receita Potencial
-- **Preço Starter:** R$ 49/mês (até 50 alunos)
-- **Preço Growth:** R$ 76/mês (acima de 50 alunos)
-- **Meta Conservadora (12 meses):** R$ 1.3k - R$ 2.3k MRR (24-43 escolas)
-- **Meta Realista (12 meses):** R$ 2.3k MRR (35 Starter + 8 Growth)
-- **Meta Agressiva (6 meses):** R$ 3.2k MRR (50 Starter + 10 Growth)
+- **Preço:** R$ 82/mês (plano único, ilimitado)
+- **Meta Conservadora (12 meses):** R$ 2.0k MRR (24 escolas)
+- **Meta Realista (12 meses):** R$ 2.9k MRR (35 escolas)
+- **Meta Agressiva (6 meses):** R$ 4.1k MRR (50 escolas)
+- **Comparação:** 17% mais barato que BJJ Control (R$ 99)
 
 ### Posicionamento Competitivo
 

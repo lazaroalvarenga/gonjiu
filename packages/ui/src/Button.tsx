@@ -11,6 +11,7 @@ interface ButtonProps extends TouchableOpacityProps {
   variant?: 'primary' | 'secondary';
   size?: 'large' | 'medium';
   fullWidth?: boolean;
+  icon?: React.ReactNode;
 }
 
 export function Button({
@@ -20,6 +21,7 @@ export function Button({
   fullWidth = false,
   style,
   disabled,
+  icon,
   ...props
 }: ButtonProps) {
   return (
@@ -29,12 +31,12 @@ export function Button({
         styles[size],
         fullWidth && styles.fullWidth,
         styles[variant],
-        disabled && styles.disabled,
         style,
       ]}
       disabled={disabled}
       {...props}
     >
+      {icon}
       <Text style={[styles.text, styles[`${variant}Text`]]}>{title}</Text>
     </TouchableOpacity>
   );
@@ -44,34 +46,37 @@ const styles = StyleSheet.create({
   button: {
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 6, // Base Web: 6px
+    borderRadius: 8,
+    flexDirection: 'row',
+    gap: 8,
   },
   large: {
-    height: 48, // Base Web: 48px (não 56px)
-    paddingHorizontal: 24, // Base Web: 24px
+    height: 48,
+    paddingHorizontal: 24,
   },
   medium: {
-    height: 40, // Base Web: 40px
-    paddingHorizontal: 16, // Base Web: 16px
+    height: 40,
+    paddingHorizontal: 16,
   },
   fullWidth: {
     width: '100%',
   },
   primary: {
-    backgroundColor: '#000000', // Black
+    backgroundColor: '#000000',
   },
   secondary: {
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#E5E7EB', // Slate 200
+    backgroundColor: '#E8E8E8',
+  },
+  secondaryActive: {
+    backgroundColor: '#BBBBBB',
   },
   disabled: {
     opacity: 0.5,
   },
   text: {
-    fontSize: 14, // Base Web: 14px (não 16px)
-    fontWeight: '500', // Base Web: Medium (não Semibold)
-    lineHeight: 20, // Base Web: 20px
+    fontSize: 16,
+    fontWeight: '500',
+    lineHeight: 20,
   },
   primaryText: {
     color: '#FFFFFF',

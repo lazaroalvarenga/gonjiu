@@ -20,7 +20,7 @@
 | **MyBelt Sistemas** | Iniciante | R$ 89,98 | Até 50 | Gestão financeira completa |
 | **TatamePRO** | Profissional | R$ 100,00 | Ilimitado | Suporte 24/7 |
 | **BJJ Gestão** | Essencial | R$ 99,90 | Ilimitado | IA para atendimento |
-| **BJJ Control** | - | R$ 300-500 | - | Feature-rich, preço premium |
+| **BJJ Control** | Plano Entrada | R$ 99,00 | - | Feature-rich, principal concorrente |
 | **JoinMaat** | - | R$ 200-400 | - | Plataforma genérica |
 
 ### Insights da Análise
@@ -35,51 +35,54 @@
 
 ## 💰 Modelo de Pricing Proposto - Gonjiu
 
-### Estrutura de Preços
+### Estrutura de Preços (ATUALIZADO)
 
-#### **Plano Starter** (Até 50 alunos)
-- **Preço:** R$ 49/mês
-- **Público:** Academias pequenas, iniciantes
-- **Objetivo:** Abertura rápida de mercado, baixa barreira de entrada
+#### **Plano Único** (Ilimitado)
+- **Preço:** R$ 82/mês
+- **Público:** Todas as academias (pequenas a grandes)
+- **Objetivo:** Posicionamento premium mas acessível, simplificação do modelo
+- **Limite:** Sem limite de alunos (diferenciação vs concorrência)
 
-#### **Plano Growth** (Acima de 50 alunos)
-- **Preço:** R$ 76/mês
-- **Público:** Academias em crescimento
-- **Objetivo:** Escala com receita maior
+**Justificativa:**
+- **17% mais barato** que BJJ Control (R$ 99) - principal concorrente
+- Posiciona produto como **premium mas acessível**
+- Simplifica modelo (um único plano)
+- Melhora margem significativamente
+- Ainda competitivo vs mercado (R$ 45-100)
 
-### Comparação com Concorrência
+### Comparação com Concorrência (ATUALIZADO)
 
-| Aspecto | Concorrência (Média) | **Gonjiu** | Vantagem |
-|---------|---------------------|------------|----------|
-| **Preço Starter** | R$ 45-60 | **R$ 49** | ✅ Competitivo |
-| **Preço Growth** | R$ 90-100 | **R$ 76** | ✅ 15-25% mais barato |
-| **Limite Starter** | 30-50 alunos | **50 alunos** | ✅ Mais generoso |
-| **UX Mobile** | ⭐⭐-⭐⭐⭐ | **⭐⭐⭐⭐⭐** | ✅ Diferenciação |
-| **Simplicidade** | ⭐⭐-⭐⭐⭐ | **⭐⭐⭐⭐⭐** | ✅ Diferenciação |
+| Concorrente | Preço | Limite | **Gonjiu (R$ 82)** | Vantagem |
+|-------------|-------|--------|-------------------|----------|
+| **BJJ Control** | R$ 99 | - | **-R$ 17** | ✅ 17% mais barato |
+| **BJJ Gestão** | R$ 99,90 | Ilimitado | **-R$ 17,90** | ✅ 18% mais barato |
+| **TatamePRO** | R$ 100 | Ilimitado | **-R$ 18** | ✅ 18% mais barato |
+| **MyBelt** | R$ 89,98 | 50 alunos | **-R$ 7,98** | ✅ 9% mais barato + ilimitado |
+| **Kanri** | R$ 59 | 30 alunos | **+R$ 23** | ⚠️ Mais caro, mas ilimitado |
+| **Tatame Master** | R$ 49,90 | 50 alunos | **+R$ 32,10** | ⚠️ Mais caro, mas ilimitado |
+
+**Conclusão:** R$ 82 posiciona Gonjiu como **premium acessível**, mais barato que principais concorrentes (BJJ Control, BJJ Gestão, TatamePRO) e com vantagem de **sem limite de alunos**.
 
 ---
 
 ## 📈 Análise de Viabilidade Financeira
 
-### Projeções de Receita (Cenário Realista)
+### Projeções de Receita (Cenário Realista - ATUALIZADO)
 
 #### Cenário Conservador (12 meses)
-- **Escolas Starter (R$ 49):** 20 escolas × R$ 49 = R$ 980/mês
-- **Escolas Growth (R$ 76):** 4 escolas × R$ 76 = R$ 304/mês
-- **MRR Total:** R$ 1.284/mês
-- **ARR:** R$ 15.408/ano
+- **Escolas (R$ 82):** 24 escolas × R$ 82 = **R$ 1.968/mês**
+- **ARR:** R$ 23.616/ano
+- **Nota:** Preço maior compensa menor volume inicial
 
 #### Cenário Realista (12 meses)
-- **Escolas Starter (R$ 49):** 35 escolas × R$ 49 = R$ 1.715/mês
-- **Escolas Growth (R$ 76):** 8 escolas × R$ 76 = R$ 608/mês
-- **MRR Total:** R$ 2.323/mês
-- **ARR:** R$ 27.876/ano
+- **Escolas (R$ 82):** 35 escolas × R$ 82 = **R$ 2.870/mês**
+- **ARR:** R$ 34.440/ano
+- **Nota:** Mesmo número de escolas, receita 24% maior que modelo anterior
 
 #### Cenário Agressivo (6 meses)
-- **Escolas Starter (R$ 49):** 50 escolas × R$ 49 = R$ 2.450/mês
-- **Escolas Growth (R$ 76):** 15 escolas × R$ 76 = R$ 1.140/mês
-- **MRR Total:** R$ 3.590/mês
-- **ARR:** R$ 43.080/ano
+- **Escolas (R$ 82):** 50 escolas × R$ 82 = **R$ 4.100/mês**
+- **ARR:** R$ 49.200/ano
+- **Nota:** Receita 14% maior que modelo anterior com mesmo volume
 
 ### Custos Operacionais Estimados
 
@@ -96,15 +99,15 @@
 
 ### Análise de Rentabilidade
 
-#### Break-even (Cenário Realista)
+#### Break-even (Cenário Realista - ATUALIZADO)
 - **Custos Fixos:** R$ 1.200/mês (média)
 - **Custo Variável:** R$ 7/escola/mês
-- **Break-even:** ~25 escolas (mix Starter/Growth)
-- **Margem:** ~48% (após break-even)
+- **Break-even:** ~15 escolas (R$ 82 × 15 = R$ 1.230)
+- **Margem:** ~91% (R$ 75/mês após custos variáveis por escola)
 
-#### Rentabilidade por Plano
-- **Starter (R$ 49):** Margem ~75% (R$ 37/mês após custos variáveis)
-- **Growth (R$ 76):** Margem ~80% (R$ 61/mês após custos variáveis)
+#### Rentabilidade
+- **Plano Único (R$ 82):** Margem ~91% (R$ 75/mês após custos variáveis)
+- **Comparação:** Margem 16-21% maior que modelo anterior (R$ 49/R$ 76)
 
 **Conclusão:** Modelo é **viável e rentável** mesmo com preços baixos, desde que:
 1. Custos operacionais sejam controlados
@@ -248,20 +251,21 @@
 
 ## 🎯 Recomendações Finais
 
-### 1. **Aprovar Modelo de Preços**
-✅ **Starter:** R$ 49/mês (até 50 alunos)  
-✅ **Growth:** R$ 76/mês (acima de 50 alunos)
+### 1. **Aprovar Modelo de Preços (ATUALIZADO)**
+✅ **Plano Único:** R$ 82/mês (ilimitado)
 
 **Justificativa:**
-- Competitivo no mercado
-- Viável financeiramente
-- Facilita abertura rápida
-- Margem saudável
+- **17% mais barato** que BJJ Control (principal concorrente)
+- Posiciona produto como **premium mas acessível**
+- Simplifica modelo (um único plano)
+- **Margem 91%** (vs 75-80% anterior)
+- **Break-even mais rápido** (~15 escolas vs ~25)
+- **Sem limite de alunos** (diferenciação competitiva)
 
-### 2. **Estratégia de Lançamento**
-- **Meses 1-3:** Preço promocional R$ 29/mês (40% desconto)
-- **Meses 4+:** Preço normal R$ 49/R$ 76
-- **Objetivo:** Acelerar adoção inicial
+### 2. **Estratégia de Lançamento (ATUALIZADO)**
+- **Meses 1-3:** Preço promocional R$ 49/mês (40% desconto - R$ 82)
+- **Meses 4+:** Preço normal R$ 82/mês
+- **Objetivo:** Acelerar adoção inicial, depois posicionar como premium acessível
 
 ### 3. **Foco em Eficiência**
 - Autoatendimento e documentação
@@ -281,17 +285,24 @@
 
 ---
 
-## ✅ Conclusão
+## ✅ Conclusão (ATUALIZADO)
 
-O modelo de pricing proposto (R$ 49/R$ 76) é:
+O modelo de pricing proposto (R$ 82/mês) é:
 
-1. ✅ **Competitivo:** Alinhado com mercado (R$ 45-60)
-2. ✅ **Viável:** Rentável mesmo com preço baixo (margem ~75%)
-3. ✅ **Estratégico:** Facilita abertura rápida de mercado
-4. ✅ **Escalável:** Upsell natural quando escola cresce
-5. ✅ **Sustentável:** Break-even rápido (~25 escolas)
+1. ✅ **Competitivo:** 17% mais barato que BJJ Control (R$ 99) - principal concorrente
+2. ✅ **Viável:** Rentável com margem excelente (~91%)
+3. ✅ **Estratégico:** Posiciona como premium mas acessível
+4. ✅ **Simplificado:** Um único plano facilita vendas e operação
+5. ✅ **Sustentável:** Break-even mais rápido (~15 escolas vs ~25)
+6. ✅ **Diferenciação:** Sem limite de alunos (vs concorrência que limita a 30-50)
 
-**Recomendação:** **APROVAR** modelo de pricing e iniciar com preço promocional (R$ 29) nos primeiros 3 meses para acelerar adoção.
+**Recomendação:** **APROVAR** modelo de pricing R$ 82/mês e iniciar com preço promocional (R$ 49) nos primeiros 3 meses para acelerar adoção, depois migrar para R$ 82.
+
+**Vantagens do novo modelo:**
+- Receita 24% maior com mesmo número de escolas
+- Margem 16-21% melhor
+- Break-even 40% mais rápido
+- Posicionamento premium mas competitivo
 
 ---
 

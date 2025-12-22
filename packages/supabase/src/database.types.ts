@@ -186,28 +186,49 @@ export type Database = {
       }
       graduation_levels: {
         Row: {
+          age_category: string | null
           belt_color: string
           company_id: string
           created_at: string
+          degree: number | null
           id: string
+          max_age: number | null
+          metadata: Json | null
+          min_age: number | null
+          min_time_months: number | null
           name: string
           order_index: number
+          sport_type: string | null
         }
         Insert: {
+          age_category?: string | null
           belt_color: string
           company_id: string
           created_at?: string
+          degree?: number | null
           id?: string
+          max_age?: number | null
+          metadata?: Json | null
+          min_age?: number | null
+          min_time_months?: number | null
           name: string
           order_index: number
+          sport_type?: string | null
         }
         Update: {
+          age_category?: string | null
           belt_color?: string
           company_id?: string
           created_at?: string
+          degree?: number | null
           id?: string
+          max_age?: number | null
+          metadata?: Json | null
+          min_age?: number | null
+          min_time_months?: number | null
           name?: string
           order_index?: number
+          sport_type?: string | null
         }
         Relationships: [
           {
@@ -268,6 +289,69 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      otp_codes: {
+        Row: {
+          code: string
+          created_at: string
+          email: string
+          expires_at: string
+          id: string
+          type: string
+          used_at: string | null
+          user_id: string
+        }
+        Insert: {
+          code: string
+          created_at?: string
+          email: string
+          expires_at: string
+          id?: string
+          type: string
+          used_at?: string | null
+          user_id: string
+        }
+        Update: {
+          code?: string
+          created_at?: string
+          email?: string
+          expires_at?: string
+          id?: string
+          type?: string
+          used_at?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
+      password_tokens: {
+        Row: {
+          created_at: string
+          expires_at: string
+          id: string
+          token: string
+          type: string
+          used_at: string | null
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          expires_at: string
+          id?: string
+          token: string
+          type: string
+          used_at?: string | null
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          expires_at?: string
+          id?: string
+          token?: string
+          type?: string
+          used_at?: string | null
+          user_id?: string
+        }
+        Relationships: []
       }
       prices: {
         Row: {
@@ -440,6 +524,7 @@ export type Database = {
           created_at: string
           email: string
           full_name: string
+          has_password: boolean
           id: string
           phone: string | null
           role: string
@@ -451,6 +536,7 @@ export type Database = {
           created_at?: string
           email: string
           full_name: string
+          has_password?: boolean
           id: string
           phone?: string | null
           role: string
@@ -462,6 +548,7 @@ export type Database = {
           created_at?: string
           email?: string
           full_name?: string
+          has_password?: boolean
           id?: string
           phone?: string | null
           role?: string
@@ -530,6 +617,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      create_default_ibjjf_graduations: {
+        Args: { company_uuid: string }
+        Returns: undefined
+      }
       get_user_company_id: { Args: never; Returns: string }
       get_user_role: { Args: never; Returns: string }
       is_guardian_of: { Args: { student_id: string }; Returns: boolean }

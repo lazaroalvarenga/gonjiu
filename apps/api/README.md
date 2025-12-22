@@ -25,6 +25,9 @@ Server runs on `http://localhost:3001` by default.
 - `PORT`: Server port (default: 3001)
 - `SUPABASE_URL`: Your Supabase project URL
 - `SUPABASE_SERVICE_ROLE_KEY`: Your Supabase service role key (server-side only)
+- `RESEND_API_KEY`: Resend API key for sending emails
+- `EMAIL_FROM`: Email sender address (must be verified in Resend)
+- `APP_URL`: Mobile app URL (for email links, default: http://localhost:8081)
 
 **Supabase Cloud (atual):**
 - `SUPABASE_URL`: `https://sueeuemnhrlawzekbygy.supabase.co`
@@ -43,7 +46,19 @@ Server runs on `http://localhost:3001` by default.
 - `src/index.ts`: Main server entry point
 - `src/routes/`: Route handlers organized by module
 - `src/middleware/`: Custom middleware (add as needed)
+- `src/services/`: Service layer (e.g., email service)
 - `src/utils/`: Utility functions (add as needed)
+
+## Email Service (Resend)
+
+The API uses [Resend](https://resend.com) for sending transactional emails.
+
+**Setup:**
+1. Get your API key from [Resend Dashboard](https://resend.com/api-keys)
+2. Add `RESEND_API_KEY` to `.env.local`
+3. Configure `EMAIL_FROM` (use `onboarding@resend.dev` for testing)
+
+> 💡 See [docs/RESEND_EMAIL_SETUP.md](../../docs/RESEND_EMAIL_SETUP.md) for detailed setup instructions.
 
 ## Adding New Routes
 

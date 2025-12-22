@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
-import { TextInput, TextInputProps, StyleSheet, View } from 'react-native';
+import { TextInput, TextInputProps, StyleSheet } from 'react-native';
 
-interface InputProps extends TextInputProps {
+export interface InputProps extends TextInputProps {
   error?: boolean;
 }
 
@@ -19,44 +19,35 @@ export function Input({ style, error, onFocus, onBlur, ...props }: InputProps) {
   };
 
   return (
-    <View style={styles.container}>
-      <TextInput
-        style={[
-          styles.input,
-          isFocused && styles.inputFocused,
-          error && styles.inputError,
-          style,
-        ]}
-        placeholderTextColor="#9CA3AF" // Slate 400
-        onFocus={handleFocus}
-        onBlur={handleBlur}
-        {...props}
-      />
-    </View>
+    <TextInput
+      style={[
+        styles.input,
+        isFocused && styles.inputFocused,
+        error && styles.inputError,
+        style,
+      ]}
+      placeholderTextColor="#5E5E5E"
+      onFocus={handleFocus}
+      onBlur={handleBlur}
+      {...props}
+    />
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    width: '100%',
-  },
   input: {
-    fontSize: 16, // Base Web: 16px
-    height: 48, // Base Web: 48px
-    paddingHorizontal: 12, // Base Web: 12px
-    paddingVertical: 12, // Base Web: 12px
+    fontSize: 16,
+    height: 48,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
     color: '#000000',
-    borderWidth: 1, // Base Web: borda completa
-    borderColor: '#E5E7EB', // Slate 200
-    borderRadius: 6, // Base Web: 6px
-    backgroundColor: '#FFFFFF',
+    borderWidth: 2,
+    borderColor: '#F3F3F3',
+    borderRadius: 8,
+    backgroundColor: '#F3F3F3',
   },
   inputFocused: {
-    borderColor: '#000000', // Black quando focado
-    borderWidth: 2, // Mais espessa quando focado
+    borderColor: '#000000',
   },
-  inputError: {
-    borderColor: '#EF4444', // Red 500
-    color: '#EF4444',
-  },
+  inputError: {},
 } as const);

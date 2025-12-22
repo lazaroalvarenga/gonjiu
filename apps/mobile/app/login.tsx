@@ -8,7 +8,15 @@ import {
   ScrollView,
 } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Screen, Button, Input } from '@gonjiu/ui';
+import {
+  Screen,
+  Button,
+  Input,
+  IconGoogle,
+  IconApple,
+  LoadingBar,
+} from '@gonjiu/ui';
+
 // API URL configuration
 const API_URL = process.env.EXPO_PUBLIC_API_URL || 'http://localhost:3001';
 export default function LoginScreen() {
@@ -37,40 +45,48 @@ export default function LoginScreen() {
     setError('');
 
     try {
-      const response = await fetch(`${API_URL}/auth/check-email`, {
+      // Check if user exists first
+      const checkResponse = await fetch(`${API_URL}/auth/check-email`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email }),
       });
 
-      const data = await response.json();
+      const checkData = await checkResponse.json();
 
-      if (!response.ok) {
-        setError(data.error || 'Erro ao verificar e-mail');
+      if (!checkResponse.ok) {
+        setError(checkData.error || 'Erro ao verificar e-mail');
         setLoading(false);
         return;
       }
 
-      // Redirect based on response
-      if (!data.exists) {
-        // New user - go to signup
-        router.push({ pathname: '/signup', params: { email } });
-      } else if (data.exists && data.has_password) {
-        // Existing user with password - go to password screen
-        router.push({
-          pathname: '/login-password',
-          params: { email, fullName: data.full_name || '' },
-        });
-      } else {
-        // Existing user without password - go to first access
-        router.push({
-          pathname: '/first-access',
-          params: { email, fullName: data.full_name || '' },
-        });
+      // If user doesn't exist, show message
+      if (!checkData.exists) {
+        router.push({ pathname: '/user-not-found', params: { email } });
+        setLoading(false);
+        return;
       }
+
+      // User exists - send OTP
+      const otpResponse = await fetch(`${API_URL}/auth/send-otp`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email }),
+      });
+
+      const otpData = await otpResponse.json();
+
+      if (!otpResponse.ok) {
+        setError(otpData.error || 'Erro ao enviar código');
+        setLoading(false);
+        return;
+      }
+
+      // Always redirect to OTP screen (security: don't reveal if email exists)
+      router.push({ pathname: '/login-otp', params: { email } });
     } catch (err) {
       setError('Erro de conexão. Tente novamente.');
-      console.error('Check email error:', err);
+      console.error('Send OTP error:', err);
     } finally {
       setLoading(false);
     }
@@ -78,6 +94,7 @@ export default function LoginScreen() {
 
   return (
     <Screen style={styles.container}>
+      <LoadingBar visible={loading} />
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         style={styles.keyboardView}
@@ -87,15 +104,7 @@ export default function LoginScreen() {
           keyboardShouldPersistTaps="handled"
         >
           <View style={styles.content}>
-            {/* Logo placeholder */}
-            <View style={styles.logoContainer}>
-              <Text style={styles.logoText}>Gonjiu</Text>
-            </View>
-
-            {/* Title */}
             <Text style={styles.title}>Qual é o seu e-mail?</Text>
-
-            {/* Email Input */}
             <View style={styles.inputContainer}>
               <Input
                 placeholder="Informar e-mail"
@@ -104,6 +113,8 @@ export default function LoginScreen() {
                   setEmail(text);
                   setError('');
                 }}
+                onSubmitEditing={handleContinue}
+                returnKeyType="next"
                 keyboardType="email-address"
                 autoCapitalize="none"
                 autoFocus
@@ -134,6 +145,7 @@ export default function LoginScreen() {
             <View style={styles.socialContainer}>
               <Button
                 title="Continuar com o Google"
+                icon={<IconGoogle />}
                 variant="secondary"
                 onPress={() => {
                   // TODO: Implement Google Sign-In
@@ -141,16 +153,19 @@ export default function LoginScreen() {
                 }}
                 fullWidth
               />
-              <View style={styles.socialSpacing} />
-              <Button
-                title="Continuar com a Apple"
-                variant="secondary"
-                onPress={() => {
-                  // TODO: Implement Apple Sign-In
-                  console.log('Apple Sign-In');
-                }}
-                fullWidth
-              />
+              {/* Apple Sign-In only available on iOS */}
+              {Platform.OS === 'ios' && (
+                <Button
+                  title="Continuar com a Apple"
+                  icon={<IconApple />}
+                  variant="secondary"
+                  onPress={() => {
+                    // TODO: Implement Apple Sign-In
+                    console.log('Apple Sign-In');
+                  }}
+                  fullWidth
+                />
+              )}
             </View>
 
             {/* Terms */}
@@ -181,7 +196,7 @@ const styles = StyleSheet.create({
   },
   content: {
     width: '100%',
-    maxWidth: 400,
+    maxWidth: 328,
     alignSelf: 'center',
   },
   logoContainer: {
@@ -194,48 +209,45 @@ const styles = StyleSheet.create({
     color: '#000000',
   },
   title: {
-    fontSize: 32, // Base Web H1: 32px
-    fontWeight: '600', // Semibold
-    lineHeight: 40, // Base Web: 40px
+    fontSize: 24,
+    lineHeight: 40,
     color: '#000000',
-    marginBottom: 24, // Base Web: 24px
+    marginBottom: 8,
   },
   inputContainer: {
-    marginBottom: 24, // Base Web: 24px entre input e botão
+    marginBottom: 16,
   },
   errorText: {
-    fontSize: 14,
+    fontSize: 12,
     color: '#EF4444',
+    fontWeight: '500',
     marginTop: 8,
   },
   buttonContainer: {
-    marginBottom: 24,
+    marginBottom: 16,
   },
   divider: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 24,
+    marginBottom: 12,
   },
   dividerLine: {
     flex: 1,
     height: 1,
-    backgroundColor: '#E5E7EB',
+    backgroundColor: '#BBBBBB',
   },
   dividerText: {
     marginHorizontal: 16,
     fontSize: 14,
-    color: '#6B7280',
+    color: '#000000',
   },
   socialContainer: {
-    marginBottom: 32,
-  },
-  socialSpacing: {
-    height: 16,
+    marginBottom: 16,
+    gap: 8,
   },
   termsText: {
     fontSize: 12,
-    color: '#9CA3AF',
-    textAlign: 'center',
-    lineHeight: 16,
+    color: '#5E5E5E',
+    lineHeight: 20,
   },
 });

@@ -30,11 +30,20 @@ export const CompanySchema = z.object({
   id: z.string().uuid(),
   name: z.string(),
   pix_key: z.string().nullable(),
+  logo_url: z.string().url().nullable(),
   created_at: z.string(),
   updated_at: z.string(),
 });
 
 export type Company = z.infer<typeof CompanySchema>;
+
+export const UpdateCompanySchema = z.object({
+  name: z.string().min(1).optional(),
+  pix_key: z.string().nullable().optional(),
+  logo_url: z.string().url().nullable().optional(),
+});
+
+export type UpdateCompany = z.infer<typeof UpdateCompanySchema>;
 
 // Profile
 export const ProfileSchema = z.object({
@@ -45,6 +54,7 @@ export const ProfileSchema = z.object({
   email: z.string().email(),
   phone: z.string().nullable(),
   birth_date: z.string().date().nullable(),
+  avatar_url: z.string().url().nullable(),
   created_at: z.string(),
   updated_at: z.string(),
 });
@@ -58,10 +68,21 @@ export const CreateProfileSchema = z.object({
   email: z.string().email(),
   phone: z.string().optional(),
   birth_date: z.string().date().optional(),
+  avatar_url: z.string().url().optional(),
   password: z.string().min(6),
 });
 
 export type CreateProfile = z.infer<typeof CreateProfileSchema>;
+
+export const UpdateProfileSchema = z.object({
+  full_name: z.string().min(1).optional(),
+  email: z.string().email().optional(),
+  phone: z.string().nullable().optional(),
+  birth_date: z.string().date().nullable().optional(),
+  avatar_url: z.string().url().nullable().optional(),
+});
+
+export type UpdateProfile = z.infer<typeof UpdateProfileSchema>;
 
 // Profile Guardian
 export const ProfileGuardianSchema = z.object({
@@ -87,6 +108,13 @@ export const GraduationLevelSchema = z.object({
   name: z.string(),
   belt_color: z.string(),
   order_index: z.number().int(),
+  sport_type: z.string().default('bjj'),
+  age_category: z.enum(['child', 'adult']).default('adult'),
+  degree: z.number().int().default(0),
+  min_age: z.number().int().nullable().optional(),
+  max_age: z.number().int().nullable().optional(),
+  min_time_months: z.number().int().nullable().optional(),
+  metadata: z.record(z.any()).default({}),
   created_at: z.string(),
 });
 
@@ -97,9 +125,38 @@ export const CreateGraduationLevelSchema = z.object({
   name: z.string().min(1),
   belt_color: z.string().min(1),
   order_index: z.number().int(),
+  sport_type: z.string().default('bjj').optional(),
+  age_category: z.enum(['child', 'adult']).default('adult').optional(),
+  degree: z.number().int().default(0).optional(),
+  min_age: z.number().int().nullable().optional(),
+  max_age: z.number().int().nullable().optional(),
+  min_time_months: z.number().int().nullable().optional(),
+  metadata: z.record(z.any()).default({}).optional(),
 });
 
 export type CreateGraduationLevel = z.infer<typeof CreateGraduationLevelSchema>;
+
+// Profile Graduation History
+export const ProfileGraduationHistorySchema = z.object({
+  id: z.string().uuid(),
+  profile_id: z.string().uuid(),
+  graduation_level_id: z.string().uuid(),
+  awarded_at: z.string(),
+  awarded_by: z.string().uuid().nullable(),
+  notes: z.string().nullable(),
+});
+
+export type ProfileGraduationHistory = z.infer<
+  typeof ProfileGraduationHistorySchema
+>;
+
+export const PromoteStudentSchema = z.object({
+  profile_id: z.string().uuid(),
+  graduation_level_id: z.string().uuid(),
+  notes: z.string().optional(),
+});
+
+export type PromoteStudent = z.infer<typeof PromoteStudentSchema>;
 
 // Product
 export const ProductSchema = z.object({
@@ -312,3 +369,37 @@ export const SignUpPayloadSchema = z.object({
 });
 
 export type SignUpPayload = z.infer<typeof SignUpPayloadSchema>;
+
+// Auth - Send Password Setup Email
+export const SendPasswordSetupEmailPayloadSchema = z.object({
+  email: z.string().email(),
+});
+
+export type SendPasswordSetupEmailPayload = z.infer<
+  typeof SendPasswordSetupEmailPayloadSchema
+>;
+
+// Auth - Set Password with Token (DEPRECATED - usar OTP)
+export const SetPasswordWithTokenPayloadSchema = z.object({
+  token: z.string().min(1),
+  password: z.string().min(6),
+});
+
+export type SetPasswordWithTokenPayload = z.infer<
+  typeof SetPasswordWithTokenPayloadSchema
+>;
+
+// Auth - Send OTP
+export const SendOTPPayloadSchema = z.object({
+  email: z.string().email(),
+});
+
+export type SendOTPPayload = z.infer<typeof SendOTPPayloadSchema>;
+
+// Auth - Verify OTP
+export const VerifyOTPPayloadSchema = z.object({
+  email: z.string().email(),
+  code: z.string().length(6, 'Código deve ter 6 dígitos'),
+});
+
+export type VerifyOTPPayload = z.infer<typeof VerifyOTPPayloadSchema>;

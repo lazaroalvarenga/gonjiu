@@ -9,7 +9,7 @@ import {
   TouchableOpacity,
 } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
-import { Screen, Button, PasswordInput } from '@gonjiu/ui';
+import { Screen, PasswordInput } from '@gonjiu/ui';
 
 // API URL configuration
 const API_URL = process.env.EXPO_PUBLIC_API_URL || 'http://localhost:3001';
@@ -22,7 +22,6 @@ export default function LoginPasswordScreen() {
   const router = useRouter();
 
   const email = params.email || '';
-  const fullName = params.fullName || '';
 
   const handleLogin = async () => {
     if (!password.trim()) {
@@ -67,33 +66,22 @@ export default function LoginPasswordScreen() {
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         style={styles.keyboardView}
+        keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 20}
       >
         <ScrollView
           contentContainerStyle={styles.scrollContent}
           keyboardShouldPersistTaps="handled"
         >
           <View style={styles.content}>
-            {/* Back button */}
-            <TouchableOpacity
-              style={styles.backButton}
-              onPress={() => router.back()}
-            >
-              <Text style={styles.backButtonText}>←</Text>
-            </TouchableOpacity>
-
-            {/* Greeting */}
-            {fullName && (
-              <Text style={styles.greeting}>Olá, {fullName.split(' ')[0]}</Text>
-            )}
-
-            {/* Title */}
-            <Text style={styles.title}>Digite sua senha para</Text>
-            <Text style={styles.email}>{email}</Text>
+            {/* Welcome Message */}
+            <Text style={styles.welcomeMessage}>
+              Obrigado por retornar. Faça login para continuar.
+            </Text>
 
             {/* Password Input */}
             <View style={styles.inputContainer}>
               <PasswordInput
-                placeholder="Digite sua senha"
+                placeholder="Insira sua senha"
                 value={password}
                 onChangeText={(text: string) => {
                   setPassword(text);
@@ -101,32 +89,59 @@ export default function LoginPasswordScreen() {
                 }}
                 error={!!error}
                 editable={!loading}
+                autoFocus
               />
               {error ? <Text style={styles.errorText}>{error}</Text> : null}
             </View>
 
-            {/* Forgot Password */}
-            <TouchableOpacity
-              style={styles.forgotPassword}
-              onPress={() => {
-                // TODO: Implement forgot password flow
-                console.log('Forgot password');
-              }}
-            >
-              <Text style={styles.forgotPasswordText}>Esqueceu a senha?</Text>
-            </TouchableOpacity>
+            {/* Secondary Action Buttons */}
+            <View style={styles.secondaryButtonsContainer}>
+              <TouchableOpacity
+                style={styles.secondaryButton}
+                onPress={() => {
+                  // TODO: Implement forgot password flow
+                  console.log('Forgot password');
+                }}
+              >
+                <Text style={styles.secondaryButtonText}>
+                  Esqueci minha senha
+                </Text>
+              </TouchableOpacity>
 
-            {/* Login Button */}
-            <View style={styles.buttonContainer}>
-              <Button
-                title="Entrar"
-                onPress={handleLogin}
-                disabled={loading || !password.trim()}
-                fullWidth
-              />
+              <TouchableOpacity
+                style={styles.secondaryButton}
+                onPress={() => {
+                  // TODO: Implement more options (e.g., social login, help)
+                  console.log('More options');
+                }}
+              >
+                <Text style={styles.secondaryButtonText}>Mais opções</Text>
+              </TouchableOpacity>
             </View>
           </View>
         </ScrollView>
+
+        {/* Navigation Buttons - Fixed at bottom */}
+        <View style={styles.navigationContainer}>
+          <TouchableOpacity
+            style={styles.backButton}
+            onPress={() => router.back()}
+          >
+            <Text style={styles.backButtonIcon}>←</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[
+              styles.forwardButton,
+              (loading || !password.trim()) && styles.forwardButtonDisabled,
+            ]}
+            onPress={handleLogin}
+            disabled={loading || !password.trim()}
+          >
+            <Text style={styles.forwardButtonText}>Avançar</Text>
+            <Text style={styles.forwardButtonIcon}>→</Text>
+          </TouchableOpacity>
+        </View>
       </KeyboardAvoidingView>
     </Screen>
   );
@@ -142,59 +157,98 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     flexGrow: 1,
+    justifyContent: 'center',
     paddingHorizontal: 24,
     paddingTop: 48,
-    paddingBottom: 32,
+    paddingBottom: 120, // Space for fixed navigation buttons
   },
   content: {
     width: '100%',
     maxWidth: 400,
     alignSelf: 'center',
   },
-  backButton: {
+  welcomeMessage: {
+    fontSize: 16,
+    lineHeight: 24,
+    color: '#000000',
     marginBottom: 32,
-    width: 40,
-  },
-  backButtonText: {
-    fontSize: 24,
-    color: '#000000',
-  },
-  greeting: {
-    fontSize: 24, // Base Web H2: 24px
-    fontWeight: '600', // Semibold
-    lineHeight: 32, // Base Web: 32px
-    color: '#000000',
-    marginBottom: 8,
-  },
-  title: {
-    fontSize: 32, // Base Web H1: 32px
-    fontWeight: '600', // Semibold
-    lineHeight: 40, // Base Web: 40px
-    color: '#000000',
-    marginBottom: 8,
-  },
-  email: {
-    fontSize: 16, // Base Web Body: 16px
-    lineHeight: 24, // Base Web: 24px
-    color: '#6B7280', // Slate 500
-    marginBottom: 24, // Base Web: 24px
+    textAlign: 'center',
   },
   inputContainer: {
-    marginBottom: 16, // Base Web: 16px entre inputs
+    marginBottom: 24,
   },
   errorText: {
     fontSize: 14,
     color: '#EF4444',
     marginTop: 8,
   },
-  forgotPassword: {
-    marginBottom: 32,
+  secondaryButtonsContainer: {
+    gap: 12,
+    marginTop: 8,
   },
-  forgotPasswordText: {
+  secondaryButton: {
+    backgroundColor: '#E8E8E8',
+    borderRadius: 20,
+    paddingVertical: 12,
+    paddingHorizontal: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  secondaryButtonText: {
     fontSize: 16,
-    color: '#6366F1',
+    color: '#000000',
+    fontWeight: '500',
   },
-  buttonContainer: {
-    marginTop: 'auto',
+  navigationContainer: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 24,
+    paddingVertical: 20,
+    paddingBottom: 40, // Safe area for iOS
+    backgroundColor: '#FFFFFF',
+    borderTopWidth: 1,
+    borderTopColor: '#E5E7EB',
+  },
+  backButton: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: '#E8E8E8',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  backButtonIcon: {
+    fontSize: 20,
+    color: '#000000',
+    fontWeight: '600',
+  },
+  forwardButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#E8E8E8',
+    borderRadius: 24,
+    paddingVertical: 12,
+    paddingHorizontal: 24,
+    minWidth: 120,
+  },
+  forwardButtonDisabled: {
+    opacity: 0.5,
+  },
+  forwardButtonText: {
+    fontSize: 16,
+    color: '#000000',
+    fontWeight: '500',
+    marginRight: 8,
+  },
+  forwardButtonIcon: {
+    fontSize: 18,
+    color: '#000000',
+    fontWeight: '600',
   },
 });
