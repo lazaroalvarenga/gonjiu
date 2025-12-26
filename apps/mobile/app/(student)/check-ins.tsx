@@ -150,6 +150,14 @@ export default function CheckInsHistoryScreen() {
           src: avatarUrl || undefined,
           name: user?.full_name || user?.email || '',
         }}
+        right={
+          <TouchableOpacity
+            onPress={() => router.push('/(student)/progress' as any)}
+            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+          >
+            <Ionicons name="trophy-outline" size={24} color="#6366F1" />
+          </TouchableOpacity>
+        }
       />
 
       <ScrollView
@@ -238,14 +246,14 @@ export default function CheckInsHistoryScreen() {
                 color="#9CA3AF"
               />
             }
-            title="Nenhum check-in encontrado"
-            description={`Não há check-ins registrados ${
+            title="Nenhum registro de presença"
+            description={
               filter === 'all'
-                ? ''
+                ? 'Seu histórico de presenças aparecerá aqui após confirmar presença nas aulas.'
                 : filter === 'week'
-                  ? 'nesta semana'
-                  : 'neste mês'
-            }.`}
+                  ? 'Não há registros de presença nesta semana. O histórico aparecerá aqui após confirmar presença nas aulas.'
+                  : 'Não há registros de presença neste mês. O histórico aparecerá aqui após confirmar presença nas aulas.'
+            }
           />
         ) : (
           <View style={styles.checkInsList}>
@@ -257,48 +265,58 @@ export default function CheckInsHistoryScreen() {
               const endTime = classOcc?.end_time || '';
 
               return (
-                <Card key={checkIn.id} style={styles.checkInCard}>
-                  <View style={styles.checkInHeader}>
-                    <View style={styles.checkInInfo}>
-                      <Text style={styles.checkInClassName}>{className}</Text>
-                      {occurrenceDate && (
-                        <Text style={styles.checkInDate}>
-                          {formatDate(occurrenceDate)}
-                        </Text>
-                      )}
+                <TouchableOpacity
+                  key={checkIn.id}
+                  onPress={() => {
+                    if (classOcc?.id) {
+                      router.push(`/(student)/classes/${classOcc.id}` as any);
+                    }
+                  }}
+                  activeOpacity={0.7}
+                >
+                  <Card style={styles.checkInCard}>
+                    <View style={styles.checkInHeader}>
+                      <View style={styles.checkInInfo}>
+                        <Text style={styles.checkInClassName}>{className}</Text>
+                        {occurrenceDate && (
+                          <Text style={styles.checkInDate}>
+                            {formatDate(occurrenceDate)}
+                          </Text>
+                        )}
+                      </View>
+                      <Ionicons
+                        name="checkmark-circle"
+                        size={24}
+                        color="#10B981"
+                      />
                     </View>
-                    <Ionicons
-                      name="checkmark-circle"
-                      size={24}
-                      color="#10B981"
-                    />
-                  </View>
 
-                  <View style={styles.checkInDetails}>
-                    {startTime && endTime && (
+                    <View style={styles.checkInDetails}>
+                      {startTime && endTime && (
+                        <View style={styles.checkInDetailRow}>
+                          <Ionicons
+                            name="time-outline"
+                            size={16}
+                            color="#6B7280"
+                          />
+                          <Text style={styles.checkInDetailText}>
+                            {formatTimeRange(startTime, endTime)}
+                          </Text>
+                        </View>
+                      )}
                       <View style={styles.checkInDetailRow}>
                         <Ionicons
-                          name="time-outline"
+                          name="checkmark-outline"
                           size={16}
                           color="#6B7280"
                         />
                         <Text style={styles.checkInDetailText}>
-                          {formatTimeRange(startTime, endTime)}
+                          Check-in às {formatTime(checkIn.checked_in_at)}
                         </Text>
                       </View>
-                    )}
-                    <View style={styles.checkInDetailRow}>
-                      <Ionicons
-                        name="checkmark-outline"
-                        size={16}
-                        color="#6B7280"
-                      />
-                      <Text style={styles.checkInDetailText}>
-                        Check-in às {formatTime(checkIn.checked_in_at)}
-                      </Text>
                     </View>
-                  </View>
-                </Card>
+                  </Card>
+                </TouchableOpacity>
               );
             })}
           </View>

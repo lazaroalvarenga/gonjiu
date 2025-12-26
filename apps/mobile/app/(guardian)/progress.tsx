@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   View,
   StyleSheet,
@@ -8,18 +8,18 @@ import {
   TouchableOpacity,
 } from 'react-native';
 import { useRouter } from 'expo-router';
-import {
-  Screen,
-  Header,
-  Card,
-  StatCard,
-  LoadingBar,
-  EmptyState,
-} from '@gonjiu/ui';
+import { Screen, Header, Card, LoadingBar, EmptyState } from '@gonjiu/ui';
 import { useAuth } from '../../hooks/useAuth';
 import { useGuardianProgress } from '../../hooks/useGuardianProgress';
 import { useStudentContext } from '../../contexts/StudentContext';
+import { useGuardianCheckIns } from '../../hooks/useGuardianCheckIns';
 import { Ionicons } from '@expo/vector-icons';
+
+type TimelineItem =
+  | { type: 'graduation'; id: string; date: Date; graduation: any }
+  | { type: 'checkin'; id: string; date: Date; checkIn: any };
+
+type PeriodFilter = 'all' | 'month' | '3months' | '6months' | 'year';
 
 export default function GuardianProgressScreen() {
   useAuth(); // Keep for auth context
@@ -28,11 +28,13 @@ export default function GuardianProgressScreen() {
   const {
     currentGraduation,
     graduationHistory,
-    monthlyStats,
-    weeklyAttendanceChartData,
-    loading,
-    error,
+    loading: progressLoading,
+    error: progressError,
   } = useGuardianProgress();
+  const { checkIns, loading: checkInsLoading } = useGuardianCheckIns();
+  const [periodFilter, setPeriodFilter] = useState<PeriodFilter>('all');
+
+  const loading = progressLoading || checkInsLoading;
 
   // Redirect if no student selected
   useEffect(() => {
@@ -45,30 +47,159 @@ export default function GuardianProgressScreen() {
     return null;
   }
 
-  const totalWeeklyCheckIns = weeklyAttendanceChartData.reduce(
-    (sum, day) => sum + day.count,
-    0
-  );
+  // Calculate progress summary
+  const progressSummary = useMemo(() => {
+    const totalSessions = checkIns.length;
 
-  const formatDate = (dateString: string) => {
-    const date = new Date(dateString);
+    // Get start date (first graduation or first check-in)
+    let startDate: Date | null = null;
+    if (graduationHistory.length > 0) {
+      // Get the oldest graduation (last in array since it's sorted DESC)
+      const oldestGraduation = graduationHistory[graduationHistory.length - 1];
+      startDate = new Date(oldestGraduation.awarded_at);
+    } else if (checkIns.length > 0) {
+      // Fallback to first check-in
+      const sortedCheckIns = [...checkIns].sort(
+        (a, b) =>
+          new Date(a.checked_in_at).getTime() -
+          new Date(b.checked_in_at).getTime()
+      );
+      startDate = new Date(sortedCheckIns[0].checked_in_at);
+    }
+
+    // Format start date (month year) - capitalize first letter
+    const startDateFormatted = startDate
+      ? (() => {
+          const formatted = startDate.toLocaleDateString('pt-BR', {
+            month: 'short',
+            year: 'numeric',
+          });
+          // Capitalize first letter
+          return formatted.charAt(0).toUpperCase() + formatted.slice(1);
+        })()
+      : null;
+
+    return {
+      totalSessions,
+      startDate,
+      startDateFormatted,
+    };
+  }, [checkIns, graduationHistory]);
+
+  const formatDate = (date: Date): string => {
     return date.toLocaleDateString('pt-BR', {
       day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+    });
+  };
+
+  const formatMonthYear = (date: Date): string => {
+    return date.toLocaleDateString('pt-BR', {
       month: 'long',
       year: 'numeric',
     });
   };
 
-  const getBeltColor = (beltColor: string) => {
+  const getBeltColor = (beltColor: string): string => {
     const colors: Record<string, string> = {
       white: '#FFFFFF',
-      blue: '#3B82F6',
-      purple: '#A855F7',
+      yellow: '#FCD34D',
+      orange: '#FB923C',
+      green: '#4ADE80',
+      blue: '#60A5FA',
+      purple: '#A78BFA',
       brown: '#92400E',
       black: '#000000',
     };
-    return colors[beltColor] || '#FFFFFF';
+    return colors[beltColor.toLowerCase()] || '#F3F4F6';
   };
+
+  // Filter data by period
+  const filteredData = useMemo(() => {
+    const now = new Date();
+    let cutoffDate = new Date(0); // All time
+
+    switch (periodFilter) {
+      case 'month':
+        cutoffDate = new Date(now.getFullYear(), now.getMonth(), 1);
+        break;
+      case '3months':
+        cutoffDate = new Date(now.getFullYear(), now.getMonth() - 3, 1);
+        break;
+      case '6months':
+        cutoffDate = new Date(now.getFullYear(), now.getMonth() - 6, 1);
+        break;
+      case 'year':
+        cutoffDate = new Date(now.getFullYear(), 0, 1);
+        break;
+    }
+
+    const filteredGraduations = graduationHistory.filter((g) => {
+      const date = new Date(g.awarded_at);
+      return date >= cutoffDate;
+    });
+
+    const filteredCheckIns = checkIns.filter((ci) => {
+      const date = new Date(ci.checked_in_at);
+      return date >= cutoffDate;
+    });
+
+    return { filteredGraduations, filteredCheckIns };
+  }, [graduationHistory, checkIns, periodFilter]);
+
+  // Create timeline combining graduations and check-ins
+  const timeline = useMemo(() => {
+    const items: TimelineItem[] = [];
+
+    // Add graduations
+    filteredData.filteredGraduations.forEach((graduation) => {
+      items.push({
+        type: 'graduation',
+        id: graduation.id,
+        date: new Date(graduation.awarded_at),
+        graduation,
+      });
+    });
+
+    // Add check-ins
+    filteredData.filteredCheckIns.forEach((checkIn) => {
+      items.push({
+        type: 'checkin',
+        id: checkIn.id,
+        date: new Date(checkIn.checked_in_at),
+        checkIn,
+      });
+    });
+
+    // Sort by date (most recent first)
+    return items.sort((a, b) => b.date.getTime() - a.date.getTime());
+  }, [filteredData]);
+
+  // Group timeline by month for visual continuity
+  const timelineByMonth = useMemo(() => {
+    const grouped: Record<string, TimelineItem[]> = {};
+
+    timeline.forEach((item) => {
+      const monthKey = formatMonthYear(item.date);
+      if (!grouped[monthKey]) {
+        grouped[monthKey] = [];
+      }
+      grouped[monthKey].push(item);
+    });
+
+    // Sort months (most recent first)
+    const sortedMonths = Object.keys(grouped).sort((a, b) => {
+      const dateA = new Date(a);
+      const dateB = new Date(b);
+      return dateB.getTime() - dateA.getTime();
+    });
+
+    return sortedMonths.map((month) => ({
+      month,
+      items: grouped[month].sort((a, b) => b.date.getTime() - a.date.getTime()),
+    }));
+  }, [timeline]);
 
   if (loading) {
     return (
@@ -80,14 +211,13 @@ export default function GuardianProgressScreen() {
         />
         <LoadingBar visible={true} />
         <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color="#000000" />
-          <Text style={styles.loadingText}>Carregando progresso...</Text>
+          <ActivityIndicator size="large" color="#111827" />
         </View>
       </Screen>
     );
   }
 
-  if (error && !currentGraduation && graduationHistory.length === 0) {
+  if (progressError && !currentGraduation && graduationHistory.length === 0) {
     return (
       <Screen style={styles.container}>
         <Header
@@ -101,7 +231,7 @@ export default function GuardianProgressScreen() {
               <Ionicons name="alert-circle-outline" size={48} color="#9CA3AF" />
             }
             title="Erro ao carregar progresso"
-            description={error}
+            description={progressError}
           />
         </View>
       </Screen>
@@ -117,191 +247,189 @@ export default function GuardianProgressScreen() {
       />
 
       <ScrollView contentContainerStyle={styles.scrollContent}>
-        {/* Student Context Banner */}
-        <View style={styles.studentBanner}>
-          <View style={styles.studentBannerContent}>
-            <Text style={styles.studentBannerLabel}>Visualizando</Text>
-            <Text style={styles.studentBannerName}>
-              {selectedStudent.full_name}
-            </Text>
-          </View>
-          <TouchableOpacity
-            onPress={() => router.push('/(guardian)/select-student' as any)}
-            style={styles.changeStudentButton}
-          >
-            <Ionicons name="swap-horizontal" size={16} color="#6366F1" />
-            <Text style={styles.changeStudentText}>Trocar</Text>
-          </TouchableOpacity>
-        </View>
+        {/* Progress Header */}
+        <Card padding="large" style={styles.progressHeaderCard}>
+          <Text style={styles.progressHeaderTitle}>Progresso</Text>
 
-        {/* Current Graduation */}
-        {currentGraduation ? (
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Graduação Atual</Text>
-            <View style={styles.graduationCard}>
-              <View
-                style={[
-                  styles.beltCircle,
-                  {
-                    backgroundColor: getBeltColor(currentGraduation.belt_color),
-                    borderColor:
-                      currentGraduation.belt_color === 'white'
-                        ? '#E5E7EB'
-                        : 'transparent',
-                  },
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.beltText,
-                    currentGraduation.belt_color === 'white' &&
-                      styles.beltTextDark,
-                  ]}
-                >
-                  {currentGraduation.name}
+          <View style={styles.progressHeaderGrid}>
+            {/* Current Level */}
+            <View style={styles.progressHeaderItem}>
+              <Text style={styles.progressHeaderLabel}>Nível atual</Text>
+              <Text style={styles.progressHeaderValue}>
+                {currentGraduation ? currentGraduation.name : 'Sem graduação'}
+              </Text>
+            </View>
+
+            {/* Started */}
+            {progressSummary.startDateFormatted && (
+              <View style={styles.progressHeaderItem}>
+                <Text style={styles.progressHeaderLabel}>Início</Text>
+                <Text style={styles.progressHeaderValue}>
+                  {progressSummary.startDateFormatted}
                 </Text>
               </View>
+            )}
+
+            {/* Sessions */}
+            <View style={styles.progressHeaderItem}>
+              <Text style={styles.progressHeaderLabel}>Sessões</Text>
+              <Text style={styles.progressHeaderValue}>
+                {progressSummary.totalSessions}
+              </Text>
             </View>
+          </View>
+        </Card>
+
+        {/* Period Filter */}
+        <View style={styles.filterContainer}>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.filterScroll}
+          >
+            {(
+              ['all', 'month', '3months', '6months', 'year'] as PeriodFilter[]
+            ).map((period) => {
+              const labels: Record<PeriodFilter, string> = {
+                all: 'Todo período',
+                month: 'Este mês',
+                '3months': '3 meses',
+                '6months': '6 meses',
+                year: 'Este ano',
+              };
+
+              return (
+                <TouchableOpacity
+                  key={period}
+                  style={[
+                    styles.filterButton,
+                    periodFilter === period && styles.filterButtonActive,
+                  ]}
+                  onPress={() => setPeriodFilter(period)}
+                >
+                  <Text
+                    style={[
+                      styles.filterButtonText,
+                      periodFilter === period && styles.filterButtonTextActive,
+                    ]}
+                  >
+                    {labels[period]}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </ScrollView>
+        </View>
+
+        {/* Timeline */}
+        {timelineByMonth.length > 0 ? (
+          <View style={styles.timelineContainer}>
+            {timelineByMonth.map((monthGroup, monthIndex) => (
+              <View key={monthGroup.month} style={styles.monthGroup}>
+                {/* Month Header */}
+                <View style={styles.monthHeader}>
+                  <Text style={styles.monthTitle}>
+                    {monthGroup.month.charAt(0).toUpperCase() +
+                      monthGroup.month.slice(1)}
+                  </Text>
+                </View>
+
+                {/* Timeline Items */}
+                <View style={styles.timeline}>
+                  {monthGroup.items.map((item, itemIndex) => {
+                    const isLastInMonth =
+                      itemIndex === monthGroup.items.length - 1;
+                    const isLastMonth =
+                      monthIndex === timelineByMonth.length - 1;
+
+                    if (item.type === 'graduation') {
+                      const beltColor = getBeltColor(
+                        item.graduation.graduation_levels.belt_color
+                      );
+                      return (
+                        <View key={item.id} style={styles.timelineItem}>
+                          <View style={styles.timelineLineContainer}>
+                            <View
+                              style={[
+                                styles.timelineDot,
+                                { backgroundColor: beltColor },
+                                beltColor === '#FFFFFF' &&
+                                  styles.timelineDotBorder,
+                              ]}
+                            />
+                            {!(isLastInMonth && isLastMonth) && (
+                              <View style={styles.timelineLine} />
+                            )}
+                          </View>
+                          <View style={styles.timelineContent}>
+                            <View style={styles.graduationItem}>
+                              <View style={styles.graduationHeader}>
+                                <View
+                                  style={[
+                                    styles.graduationBeltCircle,
+                                    { backgroundColor: beltColor },
+                                    beltColor === '#FFFFFF' &&
+                                      styles.graduationBeltCircleBorder,
+                                  ]}
+                                />
+                                <Text style={styles.graduationBeltName}>
+                                  {item.graduation.graduation_levels.name}
+                                </Text>
+                              </View>
+                              <Text style={styles.graduationDate}>
+                                {formatDate(item.date)}
+                              </Text>
+                              {item.graduation.notes && (
+                                <Text style={styles.graduationNotes}>
+                                  {item.graduation.notes}
+                                </Text>
+                              )}
+                            </View>
+                          </View>
+                        </View>
+                      );
+                    } else {
+                      return (
+                        <View key={item.id} style={styles.timelineItem}>
+                          <View style={styles.timelineLineContainer}>
+                            <View style={styles.timelineDotSmall} />
+                            {!(isLastInMonth && isLastMonth) && (
+                              <View style={styles.timelineLine} />
+                            )}
+                          </View>
+                          <View style={styles.timelineContent}>
+                            <View style={styles.checkInItem}>
+                              <Text style={styles.checkInDate}>
+                                {formatDate(item.date)}
+                              </Text>
+                              <Text style={styles.checkInTime}>
+                                {item.checkIn.checked_in_at
+                                  ? new Date(
+                                      item.checkIn.checked_in_at
+                                    ).toLocaleTimeString('pt-BR', {
+                                      hour: '2-digit',
+                                      minute: '2-digit',
+                                    })
+                                  : ''}
+                              </Text>
+                            </View>
+                          </View>
+                        </View>
+                      );
+                    }
+                  })}
+                </View>
+              </View>
+            ))}
           </View>
         ) : (
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Graduação Atual</Text>
-            <Card style={styles.graduationCard}>
-              <Ionicons name="trophy-outline" size={48} color="#9CA3AF" />
-              <Text style={styles.noGraduationText}>
-                Ainda não possui graduação
-              </Text>
-              <Text style={styles.noGraduationMotivation}>
-                Continue treinando para conquistar sua primeira graduação! 💪
-              </Text>
-            </Card>
-          </View>
-        )}
-
-        {/* Monthly Stats */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Estatísticas do Mês</Text>
-          {monthlyStats.checkIns === 0 ? (
-            <Card style={styles.emptyStatsCard}>
-              <Ionicons name="stats-chart-outline" size={48} color="#9CA3AF" />
-              <Text style={styles.emptyStatsTitle}>
-                Comece a treinar para ver suas estatísticas
-              </Text>
-              <Text style={styles.emptyStatsDescription}>
-                Faça check-in nas aulas para acompanhar seu progresso e
-                frequência.
-              </Text>
-            </Card>
-          ) : (
-            <View style={styles.statsGrid}>
-              <StatCard
-                value={monthlyStats.checkIns}
-                label="Check-ins"
-                icon={
-                  <Ionicons
-                    name="checkmark-circle-outline"
-                    size={24}
-                    color="#6366F1"
-                  />
-                }
-              />
-              <StatCard
-                value={`${monthlyStats.frequency}%`}
-                label="Frequência"
-                icon={
-                  <Ionicons
-                    name="trending-up-outline"
-                    size={24}
-                    color="#10B981"
-                  />
-                }
-              />
-              <StatCard
-                value={monthlyStats.streak}
-                label="Sequência atual"
-                icon={
-                  <Ionicons name="flame-outline" size={24} color="#F59E0B" />
-                }
-              />
-            </View>
-          )}
-        </View>
-
-        {/* Weekly Attendance Chart */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Presença Semanal</Text>
-          <Card style={styles.chartCard}>
-            <View style={styles.chartContainer}>
-              {weeklyAttendanceChartData.map((day, index) => {
-                const maxCount = Math.max(
-                  ...weeklyAttendanceChartData.map((d) => d.count),
-                  1
-                );
-                const height = maxCount > 0 ? (day.count / maxCount) * 100 : 0;
-
-                return (
-                  <View key={index} style={styles.chartBarContainer}>
-                    <View style={styles.chartBarWrapper}>
-                      <View
-                        style={[styles.chartBar, { height: `${height}%` }]}
-                      />
-                    </View>
-                    <Text style={styles.chartLabel}>{day.day}</Text>
-                    <Text style={styles.chartValue}>{day.count}</Text>
-                  </View>
-                );
-              })}
-            </View>
+          <Card padding="large" style={styles.emptyCard}>
+            <EmptyState
+              icon={<Ionicons name="time-outline" size={48} color="#9CA3AF" />}
+              title="Nenhum progresso registrado ainda"
+              description="O histórico de graduações e presenças aparecerá aqui quando houver dados."
+            />
           </Card>
-        </View>
-
-        {/* This Week Stats */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Esta Semana</Text>
-          <Card style={styles.weekStatsCard}>
-            <View style={styles.weekStatsRow}>
-              <View style={styles.weekStatItem}>
-                <Text style={styles.weekStatValue}>{totalWeeklyCheckIns}</Text>
-                <Text style={styles.weekStatLabel}>Check-ins</Text>
-              </View>
-              <View style={styles.weekStatDivider} />
-              <View style={styles.weekStatItem}>
-                <Text style={styles.weekStatValue}>
-                  {Math.round((totalWeeklyCheckIns / 7) * 100)}%
-                </Text>
-                <Text style={styles.weekStatLabel}>Frequência</Text>
-              </View>
-            </View>
-          </Card>
-        </View>
-
-        {/* Graduation History */}
-        {graduationHistory.length > 0 && (
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Histórico de Graduações</Text>
-            <View style={styles.historyList}>
-              {graduationHistory.map((graduation) => (
-                <View key={graduation.id} style={styles.historyItem}>
-                  <View style={styles.historyIcon}>
-                    <Ionicons name="trophy" size={20} color="#F59E0B" />
-                  </View>
-                  <View style={styles.historyContent}>
-                    <Text style={styles.historyBelt}>
-                      {graduation.graduation_levels.name}
-                    </Text>
-                    <Text style={styles.historyDate}>
-                      {formatDate(graduation.awarded_at)}
-                    </Text>
-                    {graduation.notes && (
-                      <Text style={styles.historyNotes}>
-                        {graduation.notes}
-                      </Text>
-                    )}
-                  </View>
-                </View>
-              ))}
-            </View>
-          </View>
         )}
       </ScrollView>
     </Screen>
@@ -311,196 +439,17 @@ export default function GuardianProgressScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+    backgroundColor: '#F9FAFB',
   },
   scrollContent: {
     padding: 24,
-    gap: 24,
-  },
-  studentBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: '#EEF2FF',
-    borderRadius: 12,
-    padding: 12,
-    marginBottom: 16,
-    borderWidth: 1,
-    borderColor: '#C7D2FE',
-  },
-  studentBannerContent: {
-    flex: 1,
-  },
-  studentBannerLabel: {
-    fontSize: 12,
-    color: '#6366F1',
-    fontWeight: '500',
-    marginBottom: 2,
-  },
-  studentBannerName: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#111827',
-  },
-  changeStudentButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    backgroundColor: '#FFFFFF',
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: '#C7D2FE',
-  },
-  changeStudentText: {
-    fontSize: 12,
-    fontWeight: '500',
-    color: '#6366F1',
-  },
-  section: {
-    marginBottom: 8,
-  },
-  sectionTitle: {
-    fontSize: 18,
-    fontWeight: '600',
-    color: '#111827',
-    marginBottom: 12,
-  },
-  graduationCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 12,
-    padding: 24,
-    borderWidth: 1,
-    borderColor: '#E5E7EB',
-    alignItems: 'center',
-  },
-  beltCircle: {
-    width: 120,
-    height: 120,
-    borderRadius: 60,
-    justifyContent: 'center',
-    alignItems: 'center',
-    borderWidth: 2,
-    marginBottom: 16,
-  },
-  beltText: {
-    fontSize: 20,
-    fontWeight: '700',
-    color: '#000000',
-    textAlign: 'center',
-  },
-  beltTextDark: {
-    color: '#000000',
-  },
-  statsGrid: {
-    flexDirection: 'row',
-    gap: 12,
-    flexWrap: 'wrap',
-  },
-  chartCard: {
-    padding: 20,
-  },
-  chartContainer: {
-    flexDirection: 'row',
-    justifyContent: 'space-around',
-    alignItems: 'flex-end',
-    minHeight: 200,
-    paddingVertical: 16,
-  },
-  chartBarContainer: {
-    flex: 1,
-    alignItems: 'center',
-    gap: 8,
-  },
-  chartBarWrapper: {
-    width: '100%',
-    height: 150,
-    justifyContent: 'flex-end',
-    alignItems: 'center',
-  },
-  chartBar: {
-    width: '80%',
-    backgroundColor: '#6366F1',
-    borderRadius: 4,
-    minHeight: 4,
-  },
-  chartLabel: {
-    fontSize: 10,
-    color: '#6B7280',
-    textAlign: 'center',
-  },
-  chartValue: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#111827',
-  },
-  weekStatsCard: {
-    padding: 20,
-  },
-  weekStatsRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-around',
-  },
-  weekStatItem: {
-    alignItems: 'center',
-  },
-  weekStatValue: {
-    fontSize: 28,
-    fontWeight: '700',
-    color: '#111827',
-    marginBottom: 4,
-  },
-  weekStatLabel: {
-    fontSize: 14,
-    color: '#6B7280',
-  },
-  weekStatDivider: {
-    width: 1,
-    backgroundColor: '#E5E7EB',
-  },
-  historyList: {
-    gap: 12,
-  },
-  historyItem: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 12,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: '#E5E7EB',
-    flexDirection: 'row',
-  },
-  historyIcon: {
-    marginRight: 12,
-    justifyContent: 'center',
-  },
-  historyContent: {
-    flex: 1,
-  },
-  historyBelt: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#111827',
-    marginBottom: 4,
-  },
-  historyDate: {
-    fontSize: 14,
-    color: '#6B7280',
-    marginBottom: 4,
-  },
-  historyNotes: {
-    fontSize: 12,
-    color: '#9CA3AF',
-    fontStyle: 'italic',
+    paddingBottom: 48,
   },
   loadingContainer: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    gap: 16,
-  },
-  loadingText: {
-    fontSize: 16,
-    color: '#6B7280',
+    padding: 24,
   },
   errorContainer: {
     flex: 1,
@@ -508,34 +457,172 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     padding: 24,
   },
-  noGraduationText: {
-    fontSize: 16,
+  progressHeaderCard: {
+    backgroundColor: '#FFFFFF',
+    marginBottom: 24,
+  },
+  progressHeaderTitle: {
+    fontSize: 24,
     fontWeight: '600',
     color: '#111827',
-    textAlign: 'center',
-    marginTop: 16,
+    marginBottom: 20,
   },
-  noGraduationMotivation: {
-    fontSize: 14,
+  progressHeaderGrid: {
+    flexDirection: 'row',
+    gap: 16,
+    flexWrap: 'wrap',
+  },
+  progressHeaderItem: {
+    flex: 1,
+    minWidth: 100,
+  },
+  progressHeaderLabel: {
+    fontSize: 12,
+    fontWeight: '500',
     color: '#6B7280',
-    textAlign: 'center',
-    marginTop: 8,
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+    marginBottom: 4,
   },
-  emptyStatsCard: {
+  progressHeaderValue: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: '#111827',
+  },
+  filterContainer: {
+    marginBottom: 24,
+  },
+  filterScroll: {
+    paddingRight: 24,
+  },
+  filterButton: {
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 20,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+    marginRight: 8,
+  },
+  filterButtonActive: {
+    backgroundColor: '#6366F1',
+    borderColor: '#6366F1',
+  },
+  filterButtonText: {
+    fontSize: 14,
+    fontWeight: '500',
+    color: '#6B7280',
+  },
+  filterButtonTextActive: {
+    color: '#FFFFFF',
+  },
+  timelineContainer: {
+    gap: 32,
+  },
+  monthGroup: {
+    marginBottom: 8,
+  },
+  monthHeader: {
+    marginBottom: 16,
+  },
+  monthTitle: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: '#111827',
+  },
+  timeline: {
+    paddingLeft: 12,
+  },
+  timelineItem: {
+    flexDirection: 'row',
+    marginBottom: 16,
+  },
+  timelineLineContainer: {
+    width: 24,
     alignItems: 'center',
-    padding: 32,
-    gap: 12,
+    marginRight: 16,
   },
-  emptyStatsTitle: {
+  timelineDot: {
+    width: 16,
+    height: 16,
+    borderRadius: 8,
+    borderWidth: 2,
+    borderColor: '#E5E7EB',
+  },
+  timelineDotBorder: {
+    borderColor: '#9CA3AF',
+  },
+  timelineDotSmall: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: '#9CA3AF',
+    marginTop: 4,
+  },
+  timelineLine: {
+    width: 2,
+    flex: 1,
+    backgroundColor: '#E5E7EB',
+    marginTop: 4,
+    minHeight: 40,
+  },
+  timelineContent: {
+    flex: 1,
+    paddingBottom: 4,
+  },
+  graduationItem: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 12,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+  },
+  graduationHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    marginBottom: 8,
+  },
+  graduationBeltCircle: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    borderWidth: 2,
+    borderColor: '#E5E7EB',
+  },
+  graduationBeltCircleBorder: {
+    borderColor: '#9CA3AF',
+  },
+  graduationBeltName: {
     fontSize: 16,
     fontWeight: '600',
     color: '#111827',
-    textAlign: 'center',
   },
-  emptyStatsDescription: {
+  graduationDate: {
     fontSize: 14,
     color: '#6B7280',
-    textAlign: 'center',
+    marginBottom: 4,
+  },
+  graduationNotes: {
+    fontSize: 14,
+    color: '#6B7280',
+    fontStyle: 'italic',
     marginTop: 4,
+  },
+  checkInItem: {
+    paddingLeft: 8,
+    paddingVertical: 4,
+  },
+  checkInDate: {
+    fontSize: 14,
+    color: '#6B7280',
+  },
+  checkInTime: {
+    fontSize: 12,
+    color: '#9CA3AF',
+    marginTop: 2,
+  },
+  emptyCard: {
+    backgroundColor: '#FFFFFF',
   },
 });

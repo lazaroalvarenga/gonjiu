@@ -6,7 +6,6 @@ import {
   ScrollView,
   TouchableOpacity,
   ActivityIndicator,
-  TextInput,
   Alert,
 } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -17,23 +16,22 @@ import {
   EmptyState,
   Badge,
   Card,
+  Button,
 } from '@gonjiu/ui';
 import { useAuth } from '../../../hooks/useAuth';
 import {
   useAdminInvoices,
   InvoiceWithStudent,
 } from '../../../hooks/useAdminInvoices';
+import { useUpdateInvoice } from '../../../hooks/useUpdateInvoice';
 import { InvoiceStatus } from '@gonjiu/types';
 import { Ionicons } from '@expo/vector-icons';
 
-export default function AdminInvoicesScreen() {
+export default function AdminInvoicesListScreen() {
   useAuth(); // Keep for auth context
   const router = useRouter();
   const { invoices, loading, error, refetch } = useAdminInvoices();
-  const [filter, setFilter] = useState<'all' | 'open' | 'overdue' | 'paid'>(
-    'all'
-  );
-  const [searchQuery, setSearchQuery] = useState('');
+  const { updateInvoice, loading: updatingInvoice } = useUpdateInvoice();
 
   const formatCurrency = (amount: number) => {
     return new Intl.NumberFormat('pt-BR', {
@@ -51,19 +49,6 @@ export default function AdminInvoicesScreen() {
     });
   };
 
-  const getStatusColor = (status: InvoiceStatus) => {
-    switch (status) {
-      case 'paid':
-        return '#10B981';
-      case 'overdue':
-        return '#EF4444';
-      case 'open':
-        return '#F59E0B';
-      default:
-        return '#6B7280';
-    }
-  };
-
   const getStatusText = (status: InvoiceStatus) => {
     switch (status) {
       case 'paid':
@@ -77,52 +62,65 @@ export default function AdminInvoicesScreen() {
     }
   };
 
-  const filteredInvoices = useMemo(() => {
-    let filtered = invoices;
-
-    // Filter by status
-    if (filter !== 'all') {
-      filtered = filtered.filter((inv) => {
-        if (filter === 'open') {
-          return inv.status === 'open' || inv.status === 'overdue';
-        }
-        return inv.status === filter;
-      });
-    }
-
-    // Filter by search query
-    if (searchQuery.trim()) {
-      const query = searchQuery.toLowerCase();
-      filtered = filtered.filter(
-        (inv) =>
-          inv.student?.full_name.toLowerCase().includes(query) ||
-          inv.student?.email.toLowerCase().includes(query) ||
-          formatCurrency(inv.amount).toLowerCase().includes(query)
-      );
-    }
-
-    return filtered;
-  }, [invoices, filter, searchQuery]);
-
-  // Calculate summary stats
-  const stats = useMemo(() => {
-    const overdue = invoices.filter((inv) => inv.status === 'overdue').length;
-    const open = invoices.filter((inv) => inv.status === 'open').length;
-    const paid = invoices.filter((inv) => inv.status === 'paid').length;
-    const totalOverdue = invoices
-      .filter((inv) => inv.status === 'overdue')
-      .reduce((sum, inv) => sum + inv.amount, 0);
-
-    return { overdue, open, paid, totalOverdue };
+  // Sort invoices: overdue first, then open, then paid
+  const sortedInvoices = useMemo(() => {
+    const sorted = [...invoices];
+    sorted.sort((a, b) => {
+      // Overdue first
+      if (a.status === 'overdue' && b.status !== 'overdue') return -1;
+      if (b.status === 'overdue' && a.status !== 'overdue') return 1;
+      // Then open
+      if (a.status === 'open' && b.status === 'paid') return -1;
+      if (b.status === 'open' && a.status === 'paid') return 1;
+      // Then by due date (earliest first)
+      return new Date(a.due_date).getTime() - new Date(b.due_date).getTime();
+    });
+    return sorted;
   }, [invoices]);
+
+  const handleMarkAsPaid = async (invoice: InvoiceWithStudent) => {
+    if (invoice.status === 'paid') {
+      return;
+    }
+
+    Alert.alert(
+      'Marcar como paga',
+      `Tem certeza que deseja marcar a fatura de ${invoice.student?.full_name || 'aluno desconhecido'} como paga?`,
+      [
+        { text: 'Cancelar', style: 'cancel' },
+        {
+          text: 'Confirmar',
+          onPress: async () => {
+            const result = await updateInvoice(invoice.id, {
+              status: 'paid',
+            });
+
+            if (result.success) {
+              Alert.alert('Sucesso', 'Fatura marcada como paga!');
+              await refetch();
+            } else {
+              Alert.alert(
+                'Erro',
+                result.error || 'Não foi possível atualizar a fatura'
+              );
+            }
+          },
+        },
+      ]
+    );
+  };
 
   if (loading) {
     return (
       <Screen style={styles.container}>
+        <Header
+          title="Faturas"
+          showBackButton
+          onBackPress={() => router.back()}
+        />
         <LoadingBar visible={true} />
         <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color="#6366F1" />
-          <Text style={styles.loadingText}>Carregando faturas...</Text>
+          <ActivityIndicator size="large" color="#111827" />
         </View>
       </Screen>
     );
@@ -133,11 +131,8 @@ export default function AdminInvoicesScreen() {
       <Screen style={styles.container}>
         <Header
           title="Faturas"
-          left={
-            <TouchableOpacity onPress={() => router.back()}>
-              <Ionicons name="arrow-back" size={24} color="#111827" />
-            </TouchableOpacity>
-          }
+          showBackButton
+          onBackPress={() => router.back()}
         />
         <View style={styles.errorContainer}>
           <EmptyState
@@ -147,9 +142,12 @@ export default function AdminInvoicesScreen() {
             title="Erro ao carregar faturas"
             description={error}
           />
-          <TouchableOpacity style={styles.retryButton} onPress={refetch}>
-            <Text style={styles.retryButtonText}>Tentar novamente</Text>
-          </TouchableOpacity>
+          <Button
+            title="Tentar novamente"
+            onPress={refetch}
+            variant="secondary"
+            style={styles.retryButton}
+          />
         </View>
       </Screen>
     );
@@ -159,221 +157,112 @@ export default function AdminInvoicesScreen() {
     <Screen style={styles.container}>
       <Header
         title="Faturas"
-        left={
-          <TouchableOpacity onPress={() => router.back()}>
-            <Ionicons name="arrow-back" size={24} color="#111827" />
-          </TouchableOpacity>
-        }
+        showBackButton
+        onBackPress={() => router.back()}
       />
 
       <ScrollView
         style={styles.scrollView}
         contentContainerStyle={styles.scrollContent}
       >
-        {/* Summary Stats */}
-        {invoices.length > 0 && (
-          <View style={styles.statsContainer}>
-            <Card padding="medium" style={styles.statCard}>
-              <Text style={styles.statValue}>{stats.overdue}</Text>
-              <Text style={styles.statLabel}>Vencidas</Text>
-            </Card>
-            <Card padding="medium" style={styles.statCard}>
-              <Text style={styles.statValue}>{stats.open}</Text>
-              <Text style={styles.statLabel}>Abertas</Text>
-            </Card>
-            <Card padding="medium" style={styles.statCard}>
-              <Text style={styles.statValue}>{stats.paid}</Text>
-              <Text style={styles.statLabel}>Pagas</Text>
-            </Card>
-          </View>
-        )}
-
-        {/* Overdue Summary */}
-        {stats.overdue > 0 && (
-          <Card padding="medium" style={styles.overdueSummaryCard}>
-            <View style={styles.overdueSummaryHeader}>
-              <Ionicons name="alert-circle" size={20} color="#EF4444" />
-              <Text style={styles.overdueSummaryTitle}>
-                {stats.overdue} Fatura(s) Vencida(s)
-              </Text>
-            </View>
-            <Text style={styles.overdueSummaryAmount}>
-              Total: {formatCurrency(stats.totalOverdue)}
-            </Text>
-          </Card>
-        )}
-
-        {/* Search Bar */}
-        <View style={styles.searchContainer}>
-          <Ionicons
-            name="search"
-            size={20}
-            color="#6B7280"
-            style={styles.searchIcon}
-          />
-          <TextInput
-            style={styles.searchInput}
-            placeholder="Buscar por aluno ou valor..."
-            value={searchQuery}
-            onChangeText={setSearchQuery}
-            placeholderTextColor="#9CA3AF"
-          />
-          {searchQuery.length > 0 && (
-            <TouchableOpacity
-              onPress={() => setSearchQuery('')}
-              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-            >
-              <Ionicons name="close-circle" size={20} color="#9CA3AF" />
-            </TouchableOpacity>
-          )}
-        </View>
-
-        {/* Filters */}
-        <View style={styles.filtersContainer}>
-          <TouchableOpacity
-            style={[
-              styles.filterButton,
-              filter === 'all' && styles.filterButtonActive,
-            ]}
-            onPress={() => setFilter('all')}
-          >
-            <Text
-              style={[
-                styles.filterButtonText,
-                filter === 'all' && styles.filterButtonTextActive,
-              ]}
-            >
-              Todas
-            </Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[
-              styles.filterButton,
-              filter === 'open' && styles.filterButtonActive,
-            ]}
-            onPress={() => setFilter('open')}
-          >
-            <Text
-              style={[
-                styles.filterButtonText,
-                filter === 'open' && styles.filterButtonTextActive,
-              ]}
-            >
-              Pendentes
-            </Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[
-              styles.filterButton,
-              filter === 'overdue' && styles.filterButtonActive,
-            ]}
-            onPress={() => setFilter('overdue')}
-          >
-            <Text
-              style={[
-                styles.filterButtonText,
-                filter === 'overdue' && styles.filterButtonTextActive,
-              ]}
-            >
-              Vencidas
-            </Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[
-              styles.filterButton,
-              filter === 'paid' && styles.filterButtonActive,
-            ]}
-            onPress={() => setFilter('paid')}
-          >
-            <Text
-              style={[
-                styles.filterButtonText,
-                filter === 'paid' && styles.filterButtonTextActive,
-              ]}
-            >
-              Pagas
-            </Text>
-          </TouchableOpacity>
-        </View>
-
-        {/* Invoices Count */}
-        <View style={styles.countContainer}>
-          <Text style={styles.countText}>
-            {filteredInvoices.length}{' '}
-            {filteredInvoices.length === 1 ? 'fatura' : 'faturas'}
-            {searchQuery &&
-              ` encontrada${filteredInvoices.length !== 1 ? 's' : ''}`}
-          </Text>
-        </View>
-
-        {/* Invoices List */}
-        {filteredInvoices.length === 0 ? (
+        {sortedInvoices.length === 0 ? (
           <EmptyState
             icon={<Ionicons name="receipt-outline" size={48} color="#9CA3AF" />}
-            title={
-              searchQuery
-                ? 'Nenhuma fatura encontrada'
-                : filter === 'all'
-                  ? 'Nenhuma fatura cadastrada'
-                  : `Nenhuma fatura ${filter === 'open' ? 'pendente' : filter === 'overdue' ? 'vencida' : 'paga'}`
-            }
-            description={
-              searchQuery
-                ? 'Tente buscar com outros termos.'
-                : 'As faturas aparecerão aqui quando forem geradas.'
-            }
+            title="Nenhuma fatura cadastrada"
+            description="As faturas aparecerão aqui quando forem geradas."
           />
         ) : (
           <View style={styles.invoicesList}>
-            {filteredInvoices.map((invoice) => (
-              <TouchableOpacity
-                key={invoice.id}
-                style={styles.invoiceCard}
-                onPress={() =>
-                  router.push(`/(admin)/invoices/${invoice.id}` as any)
-                }
-                activeOpacity={0.7}
-              >
-                <View style={styles.invoiceHeader}>
-                  <View style={styles.invoiceInfo}>
-                    <Text style={styles.studentName}>
-                      {invoice.student?.full_name || 'Aluno desconhecido'}
-                    </Text>
-                    <Text style={styles.invoiceAmount}>
-                      {formatCurrency(invoice.amount)}
-                    </Text>
-                    <Text style={styles.invoiceDate}>
-                      Vencimento: {formatDate(invoice.due_date)}
-                    </Text>
-                  </View>
-                  <View style={styles.invoiceStatus}>
+            {sortedInvoices.map((invoice) => {
+              const isOverdue = invoice.status === 'overdue';
+              const isPaid = invoice.status === 'paid';
+              const daysOverdue = isOverdue
+                ? Math.floor(
+                    (Date.now() - new Date(invoice.due_date).getTime()) /
+                      (1000 * 60 * 60 * 24)
+                  )
+                : 0;
+
+              return (
+                <Card
+                  key={invoice.id}
+                  padding="medium"
+                  style={[
+                    styles.invoiceCard,
+                    isOverdue && styles.invoiceCardOverdue,
+                  ]}
+                >
+                  {/* Status First */}
+                  <View style={styles.statusRow}>
                     <Badge
                       label={getStatusText(invoice.status)}
                       variant={
-                        invoice.status === 'paid'
-                          ? 'success'
-                          : invoice.status === 'overdue'
-                            ? 'error'
-                            : 'warning'
+                        isPaid ? 'success' : isOverdue ? 'error' : 'warning'
                       }
-                      size="small"
+                      size="medium"
                     />
+                    {isOverdue && (
+                      <View style={styles.overdueBadge}>
+                        <Ionicons
+                          name="alert-circle"
+                          size={16}
+                          color="#EF4444"
+                        />
+                        <Text style={styles.overdueDays}>
+                          {daysOverdue} {daysOverdue === 1 ? 'dia' : 'dias'} de
+                          atraso
+                        </Text>
+                      </View>
+                    )}
                   </View>
-                </View>
-                {invoice.status === 'overdue' && (
-                  <View style={styles.overdueInfo}>
-                    <Ionicons name="time-outline" size={16} color="#EF4444" />
-                    <Text style={styles.overdueText}>
-                      {Math.floor(
-                        (Date.now() - new Date(invoice.due_date).getTime()) /
-                          (1000 * 60 * 60 * 24)
-                      )}{' '}
-                      dias de atraso
+
+                  {/* Student Name */}
+                  <Text style={styles.studentName}>
+                    {invoice.student?.full_name || 'Aluno desconhecido'}
+                  </Text>
+
+                  {/* Amount */}
+                  <Text style={styles.invoiceAmount}>
+                    {formatCurrency(invoice.amount)}
+                  </Text>
+
+                  {/* Due Date */}
+                  <View style={styles.dueDateRow}>
+                    <Ionicons
+                      name="calendar-outline"
+                      size={16}
+                      color="#6B7280"
+                    />
+                    <Text style={styles.dueDateText}>
+                      Vencimento: {formatDate(invoice.due_date)}
                     </Text>
                   </View>
-                )}
-              </TouchableOpacity>
-            ))}
+
+                  {/* Actions */}
+                  <View style={styles.actionsRow}>
+                    <Button
+                      title="Ver detalhes"
+                      onPress={() =>
+                        router.push(`/(admin)/invoices/${invoice.id}` as any)
+                      }
+                      variant="secondary"
+                      size="small"
+                      style={styles.detailsButton}
+                    />
+                    {!isPaid && (
+                      <Button
+                        title="Marcar como paga"
+                        onPress={() => handleMarkAsPaid(invoice)}
+                        loading={updatingInvoice}
+                        variant="primary"
+                        size="small"
+                        style={styles.markPaidButton}
+                      />
+                    )}
+                  </View>
+                </Card>
+              );
+            })}
           </View>
         )}
       </ScrollView>
@@ -386,185 +275,88 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#F9FAFB',
   },
+  scrollView: {
+    flex: 1,
+  },
+  scrollContent: {
+    padding: 24,
+    paddingBottom: 48,
+  },
   loadingContainer: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
     padding: 24,
   },
-  loadingText: {
-    marginTop: 16,
-    fontSize: 16,
-    color: '#6B7280',
-  },
   errorContainer: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
     padding: 24,
-    gap: 24,
+    gap: 16,
   },
   retryButton: {
-    paddingVertical: 12,
-    paddingHorizontal: 24,
-    backgroundColor: '#6366F1',
-    borderRadius: 8,
-  },
-  retryButtonText: {
-    color: '#FFFFFF',
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  scrollView: {
-    flex: 1,
-  },
-  scrollContent: {
-    padding: 24,
-  },
-  statsContainer: {
-    flexDirection: 'row',
-    gap: 12,
-    marginBottom: 16,
-  },
-  statCard: {
-    flex: 1,
-    alignItems: 'center',
-  },
-  statValue: {
-    fontSize: 24,
-    fontWeight: '700',
-    color: '#111827',
-    marginBottom: 4,
-  },
-  statLabel: {
-    fontSize: 12,
-    color: '#6B7280',
-  },
-  overdueSummaryCard: {
-    backgroundColor: '#FEE2E2',
-    borderColor: '#FECACA',
-    marginBottom: 16,
-  },
-  overdueSummaryHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    marginBottom: 8,
-  },
-  overdueSummaryTitle: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#991B1B',
-  },
-  overdueSummaryAmount: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: '#991B1B',
-  },
-  searchContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#FFFFFF',
-    borderRadius: 12,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderWidth: 1,
-    borderColor: '#E5E7EB',
-    marginBottom: 16,
-  },
-  searchIcon: {
-    marginRight: 12,
-  },
-  searchInput: {
-    flex: 1,
-    fontSize: 16,
-    color: '#111827',
-  },
-  filtersContainer: {
-    flexDirection: 'row',
-    gap: 8,
-    marginBottom: 16,
-  },
-  filterButton: {
-    flex: 1,
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-    borderRadius: 8,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#E5E7EB',
-    alignItems: 'center',
-  },
-  filterButtonActive: {
-    backgroundColor: '#6366F1',
-    borderColor: '#6366F1',
-  },
-  filterButtonText: {
-    fontSize: 12,
-    fontWeight: '500',
-    color: '#6B7280',
-  },
-  filterButtonTextActive: {
-    color: '#FFFFFF',
-  },
-  countContainer: {
-    marginBottom: 16,
-  },
-  countText: {
-    fontSize: 14,
-    color: '#6B7280',
-    fontWeight: '500',
+    marginTop: 16,
   },
   invoicesList: {
-    gap: 12,
+    gap: 16,
   },
   invoiceCard: {
     backgroundColor: '#FFFFFF',
-    borderRadius: 12,
-    padding: 16,
     borderWidth: 1,
     borderColor: '#E5E7EB',
   },
-  invoiceHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    marginBottom: 8,
+  invoiceCardOverdue: {
+    borderColor: '#FECACA',
+    backgroundColor: '#FEF2F2',
   },
-  invoiceInfo: {
-    flex: 1,
+  statusRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 12,
+  },
+  overdueBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  overdueDays: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#EF4444',
   },
   studentName: {
     fontSize: 16,
     fontWeight: '600',
     color: '#111827',
-    marginBottom: 4,
+    marginBottom: 8,
   },
   invoiceAmount: {
-    fontSize: 20,
+    fontSize: 24,
     fontWeight: '700',
     color: '#111827',
-    marginBottom: 4,
+    marginBottom: 8,
   },
-  invoiceDate: {
-    fontSize: 14,
-    color: '#6B7280',
-  },
-  invoiceStatus: {
-    marginLeft: 12,
-  },
-  overdueInfo: {
+  dueDateRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    marginTop: 8,
-    paddingTop: 8,
-    borderTopWidth: 1,
-    borderTopColor: '#FEE2E2',
+    marginBottom: 16,
   },
-  overdueText: {
-    fontSize: 12,
-    color: '#EF4444',
-    fontWeight: '500',
+  dueDateText: {
+    fontSize: 14,
+    color: '#6B7280',
+  },
+  actionsRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginTop: 8,
+  },
+  detailsButton: {
+    flex: 1,
+  },
+  markPaidButton: {
+    flex: 1,
   },
 });

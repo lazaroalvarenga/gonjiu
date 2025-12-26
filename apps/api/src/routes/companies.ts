@@ -65,6 +65,10 @@ router.patch(
         name?: string;
         pix_key?: string;
         logo_url?: string | null;
+        notification_email?: string | null;
+        notification_phone?: string | null;
+        payment_notifications_enabled?: boolean;
+        email_notifications_enabled?: boolean;
       } = {};
 
       if (req.body.name !== undefined) {
@@ -107,6 +111,69 @@ router.patch(
             return;
           }
         }
+      }
+
+      if (req.body.notification_email !== undefined) {
+        if (
+          req.body.notification_email === null ||
+          req.body.notification_email === ''
+        ) {
+          updateData.notification_email = null;
+        } else if (typeof req.body.notification_email !== 'string') {
+          res
+            .status(400)
+            .json({ error: 'notification_email must be a string or null' });
+          return;
+        } else {
+          // Basic email validation
+          const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+          if (!emailRegex.test(req.body.notification_email)) {
+            res
+              .status(400)
+              .json({ error: 'notification_email must be a valid email' });
+            return;
+          }
+          updateData.notification_email =
+            req.body.notification_email.trim() || null;
+        }
+      }
+
+      if (req.body.notification_phone !== undefined) {
+        if (
+          req.body.notification_phone === null ||
+          req.body.notification_phone === ''
+        ) {
+          updateData.notification_phone = null;
+        } else if (typeof req.body.notification_phone !== 'string') {
+          res
+            .status(400)
+            .json({ error: 'notification_phone must be a string or null' });
+          return;
+        } else {
+          updateData.notification_phone = req.body.notification_phone.trim();
+        }
+      }
+
+      if (req.body.payment_notifications_enabled !== undefined) {
+        if (typeof req.body.payment_notifications_enabled !== 'boolean') {
+          res
+            .status(400)
+            .json({ error: 'payment_notifications_enabled must be a boolean' });
+          return;
+        }
+        updateData.payment_notifications_enabled =
+          req.body.payment_notifications_enabled;
+      }
+
+      if (req.body.email_notifications_enabled !== undefined) {
+        if (typeof req.body.email_notifications_enabled !== 'boolean') {
+          res
+            .status(400)
+            .json({ error: 'email_notifications_enabled must be a boolean' });
+          return;
+        }
+        updateData.email_notifications_enabled =
+          req.body.email_notifications_enabled;
       }
 
       if (Object.keys(updateData).length === 0) {

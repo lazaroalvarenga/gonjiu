@@ -26,10 +26,18 @@ router.get(
 
       const supabase = createServerClient(supabaseUrl, supabaseKey);
 
+      // For professors, filter by instructor_id
       let query = supabase
         .from('classes')
         .select('*')
-        .eq('company_id', req.user!.company_id)
+        .eq('company_id', req.user!.company_id);
+
+      // If user is professor, only show classes assigned to them
+      if (req.user!.role === 'professor') {
+        query = query.eq('instructor_id', req.user!.id);
+      }
+
+      query = query
         .order('day_of_week', { ascending: true })
         .order('start_time', { ascending: true });
 
@@ -72,12 +80,18 @@ router.get(
 
       const supabase = createServerClient(supabaseUrl, supabaseKey);
 
-      const { data: classData, error } = await supabase
+      let query = supabase
         .from('classes')
         .select('*')
         .eq('id', id)
-        .eq('company_id', req.user!.company_id)
-        .single();
+        .eq('company_id', req.user!.company_id);
+
+      // If user is professor, only show classes assigned to them
+      if (req.user!.role === 'professor') {
+        query = query.eq('instructor_id', req.user!.id);
+      }
+
+      const { data: classData, error } = await query.single();
 
       if (error || !classData) {
         res.status(404).json({ error: 'Class not found' });
@@ -99,10 +113,17 @@ router.post(
   requireRole('admin', 'professor'),
   async (req: AuthenticatedRequest, res: Response): Promise<void> => {
     try {
-      const payload = CreateClassSchema.parse({
+      // Parse payload with new fields
+      const bodyWithDefaults = {
         ...req.body,
         company_id: req.user!.company_id, // Force company_id from authenticated user
-      });
+      };
+      const payload = CreateClassSchema.parse(
+        bodyWithDefaults
+      ) as CreateClass & {
+        instructor_id?: string;
+        capacity?: number | null;
+      };
 
       const supabaseUrl = process.env.SUPABASE_URL;
       const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -141,6 +162,8 @@ router.post(
           start_time: startTime,
           end_time: endTime,
           active: payload.active !== undefined ? payload.active : true,
+          instructor_id: payload.instructor_id || null,
+          capacity: payload.capacity !== undefined ? payload.capacity : null,
         })
         .select()
         .single();
@@ -184,7 +207,7 @@ router.patch(
       // Verify class exists and belongs to company
       const { data: existingClass, error: checkError } = await supabase
         .from('classes')
-        .select('id, start_time, end_time')
+        .select('id, start_time, end_time, instructor_id, capacity')
         .eq('id', id)
         .eq('company_id', req.user!.company_id)
         .single();
@@ -194,6 +217,14 @@ router.patch(
         return;
       }
 
+      const existingClassData = existingClass as {
+        id: string;
+        start_time: string;
+        end_time: string;
+        instructor_id?: string | null;
+        capacity?: number | null;
+      };
+
       // Build update object (only allowed fields)
       const updateData: {
         name?: string;
@@ -202,6 +233,8 @@ router.patch(
         start_time?: string;
         end_time?: string;
         active?: boolean;
+        instructor_id?: string | null;
+        capacity?: number | null;
       } = {};
 
       if (req.body.name !== undefined) {
@@ -235,8 +268,8 @@ router.patch(
       }
 
       // Validate times together if either is being updated
-      const startTime = req.body.start_time || existingClass.start_time;
-      const endTime = req.body.end_time || existingClass.end_time;
+      const startTime = req.body.start_time || existingClassData.start_time;
+      const endTime = req.body.end_time || existingClassData.end_time;
 
       if (req.body.start_time !== undefined) {
         if (!/^\d{2}:\d{2}:\d{2}$/.test(req.body.start_time)) {
@@ -282,6 +315,70 @@ router.patch(
           return;
         }
         updateData.active = req.body.active;
+      }
+
+      if (req.body.instructor_id !== undefined) {
+        if (req.body.instructor_id === null || req.body.instructor_id === '') {
+          updateData.instructor_id = null;
+        } else if (typeof req.body.instructor_id !== 'string') {
+          res
+            .status(400)
+            .json({ error: 'instructor_id must be a UUID string or null' });
+          return;
+        } else {
+          // Validate UUID format
+          const uuidRegex =
+            /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+          if (!uuidRegex.test(req.body.instructor_id)) {
+            res
+              .status(400)
+              .json({ error: 'instructor_id must be a valid UUID' });
+            return;
+          }
+          // Verify instructor exists and is a professor in the same company
+          const { data: instructor } = await supabase
+            .from('profiles')
+            .select('id, role, company_id')
+            .eq('id', req.body.instructor_id)
+            .single();
+
+          if (!instructor) {
+            res.status(404).json({ error: 'Instructor not found' });
+            return;
+          }
+
+          if (instructor.role !== 'professor') {
+            res
+              .status(400)
+              .json({ error: 'Instructor must have professor role' });
+            return;
+          }
+
+          if (instructor.company_id !== req.user!.company_id) {
+            res
+              .status(403)
+              .json({ error: 'Instructor must be from the same company' });
+            return;
+          }
+
+          updateData.instructor_id = req.body.instructor_id;
+        }
+      }
+
+      if (req.body.capacity !== undefined) {
+        if (req.body.capacity === null || req.body.capacity === '') {
+          updateData.capacity = null;
+        } else if (
+          !Number.isInteger(req.body.capacity) ||
+          req.body.capacity <= 0
+        ) {
+          res
+            .status(400)
+            .json({ error: 'capacity must be a positive integer or null' });
+          return;
+        } else {
+          updateData.capacity = req.body.capacity;
+        }
       }
 
       if (Object.keys(updateData).length === 0) {

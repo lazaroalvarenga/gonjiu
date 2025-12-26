@@ -247,4 +247,61 @@ router.get(
   }
 );
 
+// Delete check-in (admin or professor only)
+router.delete(
+  '/:id',
+  authenticate,
+  requireRole('admin', 'professor'),
+  async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+    try {
+      const { id } = req.params;
+      const supabaseUrl = process.env.SUPABASE_URL;
+      const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+
+      if (!supabaseUrl || !supabaseKey) {
+        res.status(500).json({ error: 'Server configuration error' });
+        return;
+      }
+
+      const supabase = createServerClient(supabaseUrl, supabaseKey);
+
+      // Get check-in to verify it exists and belongs to the company
+      const { data: checkIn, error: fetchError } = await supabase
+        .from('check_ins')
+        .select('*, profiles!inner(company_id)')
+        .eq('id', id)
+        .single();
+
+      if (fetchError || !checkIn) {
+        res.status(404).json({ error: 'Check-in not found' });
+        return;
+      }
+
+      // Verify company access (RLS should handle this, but double-check)
+      const profile = checkIn.profiles as any;
+      if (profile?.company_id !== req.user!.company_id) {
+        res.status(403).json({ error: 'Forbidden' });
+        return;
+      }
+
+      // Delete check-in
+      const { error: deleteError } = await supabase
+        .from('check_ins')
+        .delete()
+        .eq('id', id);
+
+      if (deleteError) {
+        console.error('Check-in deletion error:', deleteError);
+        res.status(500).json({ error: 'Failed to delete check-in' });
+        return;
+      }
+
+      res.status(204).send();
+    } catch (error) {
+      console.error('Delete check-in error:', error);
+      res.status(500).json({ error: 'Failed to delete check-in' });
+    }
+  }
+);
+
 export { router as checkInsRouter };

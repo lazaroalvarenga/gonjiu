@@ -13,7 +13,6 @@ import {
   Screen,
   Header,
   Card,
-  Badge,
   Button,
   EmptyState,
   LoadingBar,
@@ -21,6 +20,8 @@ import {
 import { useAuth } from '../../../hooks/useAuth';
 import { useClassOccurrence } from '../../../hooks/useClassOccurrence';
 import { useCheckIns } from '../../../hooks/useCheckIns';
+import { useStudentHome } from '../../../hooks/useStudentHome';
+import { useInvoices } from '../../../hooks/useInvoices';
 import { Ionicons } from '@expo/vector-icons';
 
 export default function ClassDetailsScreen() {
@@ -39,39 +40,31 @@ export default function ClassDetailsScreen() {
 
   // Fetch check-ins to check if user has checked in
   const { checkIns } = useCheckIns();
+  const { subscription } = useStudentHome();
+  const { invoices } = useInvoices();
+
+  // Check if subscription is blocking access
+  const isSubscriptionBlocking = useMemo(() => {
+    if (!subscription) return true;
+    if (
+      subscription.status === 'active' ||
+      subscription.status === 'past_due'
+    ) {
+      return false;
+    }
+    return true;
+  }, [subscription]);
+
+  // Check if there are overdue invoices
+  const hasOverdueInvoices = useMemo(() => {
+    return invoices.some((inv) => inv.status === 'overdue');
+  }, [invoices]);
 
   // Check if user has checked in
   const hasCheckedIn = useMemo(() => {
     if (!id || !checkIns) return false;
     return checkIns.some((ci) => ci.class_occurrence_id === id);
   }, [id, checkIns]);
-
-  // Get attendance history for this class (same class_id)
-  const attendanceHistory = useMemo(() => {
-    if (!currentClass || !checkIns) return [];
-
-    const currentClassId = (currentClass as any).class_id;
-    if (!currentClassId) return [];
-
-    // Get all check-ins for this class_id
-    const classCheckIns = checkIns.filter((ci) => {
-      return (ci.class_occurrences as any)?.class_id === currentClassId;
-    });
-
-    // Sort by date descending
-    return classCheckIns
-      .map((ci) => ({
-        date: ci.class_occurrences?.occurrence_date || '',
-        checked_in: true,
-        checked_in_at: ci.checked_in_at,
-      }))
-      .sort((a, b) => {
-        const dateA = new Date(a.date);
-        const dateB = new Date(b.date);
-        return dateB.getTime() - dateA.getTime();
-      })
-      .slice(0, 10); // Limit to last 10
-  }, [currentClass, checkIns]);
 
   // Check if class is in the past
   const isPast = useMemo(() => {
@@ -82,18 +75,28 @@ export default function ClassDetailsScreen() {
     return classEnd < new Date();
   }, [currentClass]);
 
-  // Check if can check in (not past, not checked in, within time window)
+  // Check if can check in (not past, not checked in, 2 days before class, subscription active)
   const canCheckIn = useMemo(() => {
-    if (!currentClass || hasCheckedIn || isPast) return false;
-    const classStart = new Date(
-      `${currentClass.occurrence_date}T${currentClass.start_time}`
-    );
+    if (!currentClass || hasCheckedIn || isPast || isSubscriptionBlocking) {
+      return false;
+    }
+    const classDate = new Date(currentClass.occurrence_date);
+    classDate.setHours(0, 0, 0, 0);
     const now = new Date();
-    // Can check in 30 minutes before class starts
-    const checkInWindow = new Date(classStart);
-    checkInWindow.setMinutes(checkInWindow.getMinutes() - 30);
+    now.setHours(0, 0, 0, 0);
+    // Can check in 2 days before class date
+    const checkInWindow = new Date(classDate);
+    checkInWindow.setDate(checkInWindow.getDate() - 2);
     return now >= checkInWindow;
-  }, [currentClass, hasCheckedIn, isPast]);
+  }, [currentClass, hasCheckedIn, isPast, isSubscriptionBlocking]);
+
+  // Determine check-in status
+  const checkInStatus = useMemo(() => {
+    if (hasCheckedIn) return 'completed';
+    if (isPast) return 'unavailable';
+    if (canCheckIn) return 'available';
+    return 'unavailable';
+  }, [hasCheckedIn, isPast, canCheckIn]);
 
   const formatDate = (dateString: string): string => {
     const date = new Date(dateString);
@@ -108,22 +111,6 @@ export default function ClassDetailsScreen() {
   const formatTime = (timeString: string): string => {
     const [hours, minutes] = timeString.split(':');
     return `${hours}:${minutes}`;
-  };
-
-  const formatDateTime = (dateString: string): string => {
-    const date = new Date(dateString);
-    return date.toLocaleDateString('pt-BR', {
-      day: '2-digit',
-      month: 'short',
-    });
-  };
-
-  const formatCheckInTime = (dateString: string): string => {
-    const date = new Date(dateString);
-    return date.toLocaleTimeString('pt-BR', {
-      hour: '2-digit',
-      minute: '2-digit',
-    });
   };
 
   const handleCheckIn = async () => {
@@ -164,14 +151,25 @@ export default function ClassDetailsScreen() {
           errorMessage.includes('assinatura')
         ) {
           Alert.alert(
-            'Check-in não permitido',
-            'Sua assinatura está vencida ou cancelada. Regularize para continuar treinando.',
+            'Confirmação não disponível',
+            hasOverdueInvoices
+              ? 'Há faturas vencidas. Regularize o pagamento para continuar confirmando presença nas aulas.'
+              : 'Sua assinatura não está ativa. Entre em contato com a escola para regularizar.',
             [
               { text: 'Cancelar', style: 'cancel' },
-              {
-                text: 'Ver faturas',
-                onPress: () => router.push('/(student)/invoices' as any),
-              },
+              ...(hasOverdueInvoices
+                ? [
+                    {
+                      text: 'Ver faturas',
+                      onPress: () => router.push('/(student)/invoices' as any),
+                    },
+                  ]
+                : [
+                    {
+                      text: 'Contatar suporte',
+                      onPress: () => router.push('/(student)/support' as any),
+                    },
+                  ]),
             ]
           );
         } else if (
@@ -180,18 +178,19 @@ export default function ClassDetailsScreen() {
           errorMessage.includes('duplicate')
         ) {
           Alert.alert(
-            'Check-in já realizado',
-            'Você já fez check-in nesta aula. Não é possível fazer check-in novamente.',
+            'Presença já confirmada',
+            'Você já confirmou sua presença nesta aula.',
             [{ text: 'OK' }]
           );
         } else if (
           errorMessage.includes('horário') ||
           errorMessage.includes('time') ||
-          errorMessage.includes('30 minutos')
+          errorMessage.includes('2 dias') ||
+          errorMessage.includes('dias')
         ) {
           Alert.alert(
-            'Check-in não disponível',
-            'O check-in está disponível apenas 30 minutos antes do início da aula. Aguarde até o horário permitido.',
+            'Reserva não disponível',
+            'A confirmação de presença está disponível a partir de 2 dias antes da aula.',
             [{ text: 'OK' }]
           );
         } else {
@@ -200,12 +199,12 @@ export default function ClassDetailsScreen() {
         return;
       }
 
-      Alert.alert('Sucesso', 'Check-in realizado com sucesso!');
+      Alert.alert('Sucesso', 'Presença confirmada com sucesso!');
       // Refresh data
       refetch();
     } catch (err: any) {
       console.error('Check-in error:', err);
-      const errorMessage = err.message || 'Não foi possível fazer o check-in';
+      const errorMessage = err.message || 'Não foi possível confirmar presença';
 
       if (errorMessage.includes('Network') || errorMessage.includes('fetch')) {
         Alert.alert(
@@ -218,6 +217,32 @@ export default function ClassDetailsScreen() {
       }
     } finally {
       setCheckingIn(false);
+    }
+  };
+
+  const getStatusColor = (status: string) => {
+    switch (status) {
+      case 'available':
+        return '#10B981';
+      case 'completed':
+        return '#10B981';
+      case 'unavailable':
+        return '#6B7280';
+      default:
+        return '#6B7280';
+    }
+  };
+
+  const getStatusText = (status: string) => {
+    switch (status) {
+      case 'available':
+        return 'Disponível';
+      case 'completed':
+        return 'Concluído';
+      case 'unavailable':
+        return 'Indisponível';
+      default:
+        return status;
     }
   };
 
@@ -237,7 +262,6 @@ export default function ClassDetailsScreen() {
         <LoadingBar visible={true} />
         <View style={styles.loadingContainer}>
           <ActivityIndicator size="large" color="#000000" />
-          <Text style={styles.loadingText}>Carregando aula...</Text>
         </View>
       </Screen>
     );
@@ -286,29 +310,25 @@ export default function ClassDetailsScreen() {
       />
 
       <ScrollView contentContainerStyle={styles.scrollContent}>
-        {/* Class Info Card */}
-        <Card style={styles.classInfoCard}>
-          <View style={styles.classHeader}>
-            <Text style={styles.className}>
-              {currentClass.classes?.name || 'Aula'}
+        {/* Status Badge - Visible without scrolling */}
+        <View style={styles.statusSection}>
+          <View
+            style={[
+              styles.statusBadge,
+              { backgroundColor: getStatusColor(checkInStatus) },
+            ]}
+          >
+            <Text style={styles.statusText}>
+              {getStatusText(checkInStatus)}
             </Text>
-            {hasCheckedIn && (
-              <Badge
-                label="Check-in realizado"
-                variant="success"
-                size="small"
-              />
-            )}
-            {isPast && !hasCheckedIn && (
-              <Badge label="Aula realizada" variant="default" size="small" />
-            )}
           </View>
+        </View>
 
-          {currentClass.classes?.description && (
-            <Text style={styles.classDescription}>
-              {currentClass.classes.description}
-            </Text>
-          )}
+        {/* Class Information */}
+        <Card style={styles.infoCard}>
+          <Text style={styles.className}>
+            {currentClass.classes?.name || 'Aula'}
+          </Text>
 
           <View style={styles.infoRow}>
             <Ionicons name="calendar-outline" size={20} color="#6B7280" />
@@ -324,90 +344,91 @@ export default function ClassDetailsScreen() {
               {formatTime(currentClass.end_time)}
             </Text>
           </View>
+
+          {/* Instructor - if available in future */}
+          {/* For now, we'll skip this as it's not in the current schema */}
         </Card>
 
-        {/* Check-in Section */}
-        {canCheckIn && (
-          <Card style={styles.checkInCard}>
-            <View style={styles.checkInHeader}>
-              <Ionicons
-                name="checkmark-circle-outline"
-                size={24}
-                color="#111827"
-              />
-              <Text style={styles.checkInTitle}>Fazer Check-in</Text>
-            </View>
-            <Text style={styles.checkInDescription}>
-              Confirme sua presença nesta aula
-            </Text>
+        {/* Primary Action */}
+        {checkInStatus === 'available' && (
+          <View style={styles.actionSection}>
             <Button
-              title={checkingIn ? 'Processando...' : 'Fazer Check-in'}
+              title={checkingIn ? 'Processando...' : 'Confirmar presença'}
               onPress={handleCheckIn}
               disabled={checkingIn}
               fullWidth
-              style={styles.checkInButton}
             />
-          </Card>
+          </View>
         )}
 
-        {/* Check-in Status */}
-        {hasCheckedIn && (
-          <Card style={styles.checkedInCard}>
-            <View style={styles.checkedInHeader}>
+        {checkInStatus === 'completed' && (
+          <Card style={styles.completedCard}>
+            <View style={styles.completedHeader}>
               <Ionicons name="checkmark-circle" size={24} color="#10B981" />
-              <Text style={styles.checkedInTitle}>Check-in Realizado</Text>
+              <Text style={styles.completedText}>Presença confirmada</Text>
             </View>
-            <Text style={styles.checkedInText}>
-              Você já confirmou sua presença nesta aula
-            </Text>
           </Card>
         )}
 
-        {/* Past Class Message */}
-        {isPast && !hasCheckedIn && (
-          <Card style={styles.pastCard}>
-            <View style={styles.pastHeader}>
-              <Ionicons name="time-outline" size={24} color="#6B7280" />
-              <Text style={styles.pastTitle}>Aula Realizada</Text>
-            </View>
-            <Text style={styles.pastText}>
-              Esta aula já foi realizada. Não é mais possível fazer check-in.
-            </Text>
-          </Card>
-        )}
-
-        {/* Attendance History */}
-        {attendanceHistory.length > 0 && (
-          <Card style={styles.historyCard}>
-            <Text style={styles.historyTitle}>Histórico de Presenças</Text>
-            <Text style={styles.historySubtitle}>
-              Suas presenças nesta aula
-            </Text>
-            <View style={styles.historyList}>
-              {attendanceHistory.map((record, index) => (
-                <View key={index} style={styles.historyItem}>
-                  <View style={styles.historyItemLeft}>
-                    <Text style={styles.historyDate}>
-                      {formatDateTime(record.date)}
-                    </Text>
-                    {record.checked_in_at && (
-                      <Text style={styles.historyTime}>
-                        Check-in às {formatCheckInTime(record.checked_in_at)}
+        {/* Access Restriction - Subscription Blocking */}
+        {isSubscriptionBlocking && !isPast && (
+          <Card style={styles.restrictionCard}>
+            <View style={styles.restrictionHeader}>
+              <Ionicons
+                name="information-circle-outline"
+                size={24}
+                color="#F59E0B"
+              />
+              <View style={styles.restrictionContent}>
+                <Text style={styles.restrictionTitle}>
+                  Confirmação não disponível
+                </Text>
+                <Text style={styles.restrictionReason}>
+                  {hasOverdueInvoices
+                    ? 'Há faturas vencidas. Regularize o pagamento para continuar confirmando presença nas aulas.'
+                    : 'Sua assinatura não está ativa. Entre em contato com a escola para regularizar.'}
+                </Text>
+                <View style={styles.restrictionActions}>
+                  {hasOverdueInvoices && (
+                    <TouchableOpacity
+                      style={styles.restrictionActionButton}
+                      onPress={() => router.push('/(student)/invoices' as any)}
+                    >
+                      <Text style={styles.restrictionActionText}>
+                        Ver faturas
                       </Text>
-                    )}
-                  </View>
-                  {record.checked_in ? (
-                    <Ionicons
-                      name="checkmark-circle"
-                      size={20}
-                      color="#10B981"
-                    />
-                  ) : (
-                    <Ionicons name="close-circle" size={20} color="#EF4444" />
+                    </TouchableOpacity>
                   )}
+                  <TouchableOpacity
+                    style={styles.restrictionActionButton}
+                    onPress={() => router.push('/(student)/support' as any)}
+                  >
+                    <Text style={styles.restrictionActionText}>
+                      Contatar suporte
+                    </Text>
+                  </TouchableOpacity>
                 </View>
-              ))}
+              </View>
             </View>
+          </Card>
+        )}
+
+        {checkInStatus === 'unavailable' &&
+          !isPast &&
+          !isSubscriptionBlocking && (
+            <Card style={styles.unavailableCard}>
+              <Text style={styles.unavailableText}>
+                Confirmação de presença disponível a partir de 2 dias antes da
+                aula
+              </Text>
+            </Card>
+          )}
+
+        {checkInStatus === 'unavailable' && isPast && (
+          <Card style={styles.unavailableCard}>
+            <Text style={styles.unavailableText}>
+              Esta aula já foi realizada
+            </Text>
           </Card>
         )}
       </ScrollView>
@@ -423,32 +444,50 @@ const styles = StyleSheet.create({
     padding: 24,
     gap: 16,
   },
+  loadingContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
   errorContainer: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
     padding: 24,
+    gap: 24,
   },
-  classInfoCard: {
-    gap: 16,
+  retryButton: {
+    paddingVertical: 12,
+    paddingHorizontal: 24,
+    backgroundColor: '#000000',
+    borderRadius: 8,
   },
-  classHeader: {
-    flexDirection: 'row',
+  retryButtonText: {
+    color: '#FFFFFF',
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  statusSection: {
     alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 12,
     marginBottom: 8,
+  },
+  statusBadge: {
+    paddingVertical: 8,
+    paddingHorizontal: 20,
+    borderRadius: 20,
+  },
+  statusText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#FFFFFF',
+  },
+  infoCard: {
+    gap: 16,
   },
   className: {
     fontSize: 24,
     fontWeight: '700',
     color: '#111827',
-    flex: 1,
-  },
-  classDescription: {
-    fontSize: 14,
-    color: '#6B7280',
-    lineHeight: 20,
     marginBottom: 8,
   },
   infoRow: {
@@ -462,153 +501,67 @@ const styles = StyleSheet.create({
     color: '#111827',
     fontWeight: '500',
   },
-  checkInCard: {
-    gap: 12,
-    backgroundColor: '#F0F9FF',
-    borderColor: '#BAE6FD',
-  },
-  checkInHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  checkInTitle: {
-    fontSize: 18,
-    fontWeight: '600',
-    color: '#111827',
-  },
-  checkInDescription: {
-    fontSize: 14,
-    color: '#6B7280',
-    lineHeight: 20,
-  },
-  checkInButton: {
+  actionSection: {
     marginTop: 8,
   },
-  checkedInCard: {
-    gap: 8,
+  completedCard: {
     backgroundColor: '#F0FDF4',
     borderColor: '#86EFAC',
   },
-  checkedInHeader: {
+  completedHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
   },
-  checkedInTitle: {
-    fontSize: 18,
+  completedText: {
+    fontSize: 16,
     fontWeight: '600',
     color: '#166534',
   },
-  checkedInText: {
-    fontSize: 14,
-    color: '#15803D',
-    lineHeight: 20,
-  },
-  pastCard: {
-    gap: 8,
+  unavailableCard: {
     backgroundColor: '#F9FAFB',
     borderColor: '#E5E7EB',
   },
-  pastHeader: {
+  unavailableText: {
+    fontSize: 14,
+    color: '#6B7280',
+  },
+  restrictionCard: {
+    backgroundColor: '#FFFBEB',
+    borderColor: '#FCD34D',
+    borderWidth: 1,
+    padding: 16,
+  },
+  restrictionHeader: {
     flexDirection: 'row',
-    alignItems: 'center',
+    gap: 12,
+  },
+  restrictionContent: {
+    flex: 1,
     gap: 8,
   },
-  pastTitle: {
-    fontSize: 18,
+  restrictionTitle: {
+    fontSize: 16,
     fontWeight: '600',
     color: '#111827',
   },
-  pastText: {
+  restrictionReason: {
     fontSize: 14,
     color: '#6B7280',
     lineHeight: 20,
   },
-  historyCard: {
-    gap: 16,
-  },
-  historyTitle: {
-    fontSize: 18,
-    fontWeight: '600',
-    color: '#111827',
-  },
-  historySubtitle: {
-    fontSize: 14,
-    color: '#6B7280',
-  },
-  historyList: {
-    gap: 12,
-  },
-  historyItem: {
+  restrictionActions: {
     flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: '#E5E7EB',
+    gap: 12,
+    marginTop: 4,
   },
-  historyItemLeft: {
-    flex: 1,
+  restrictionActionButton: {
+    paddingVertical: 8,
+    paddingHorizontal: 16,
   },
-  historyDate: {
+  restrictionActionText: {
     fontSize: 14,
     fontWeight: '500',
-    color: '#111827',
-    marginBottom: 4,
-  },
-  historyTime: {
-    fontSize: 12,
-    color: '#6B7280',
-  },
-  navigationSection: {
-    gap: 12,
-    marginTop: 8,
-  },
-  navButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    padding: 16,
-    backgroundColor: '#F9FAFB',
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: '#E5E7EB',
-  },
-  navButtonContent: {
-    flex: 1,
-    marginHorizontal: 12,
-  },
-  navButtonLabel: {
-    fontSize: 12,
-    color: '#6B7280',
-    marginBottom: 2,
-  },
-  navButtonDate: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#111827',
-  },
-  loadingContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    gap: 16,
-  },
-  loadingText: {
-    fontSize: 16,
-    color: '#6B7280',
-  },
-  retryButton: {
-    paddingVertical: 12,
-    paddingHorizontal: 24,
-    backgroundColor: '#000000',
-    borderRadius: 8,
-    marginTop: 16,
-  },
-  retryButtonText: {
-    color: '#FFFFFF',
-    fontSize: 16,
-    fontWeight: '600',
+    color: '#6366F1',
   },
 });

@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useMemo } from 'react';
 import {
   View,
   StyleSheet,
@@ -21,6 +21,8 @@ import { useAuth } from '../../hooks/useAuth';
 import { useGuardianStudentHome } from '../../hooks/useGuardianStudentHome';
 import { useStudentContext } from '../../contexts/StudentContext';
 import { useGuardianInvoices } from '../../hooks/useGuardianInvoices';
+import { useGuardianProgress } from '../../hooks/useGuardianProgress';
+import { useGuardianCheckIns } from '../../hooks/useGuardianCheckIns';
 import { useNetworkStatusIndicator } from '../../src/hooks/useNetworkStatus';
 import { Ionicons } from '@expo/vector-icons';
 
@@ -28,16 +30,11 @@ export default function GuardianHomeScreen() {
   useAuth(); // Keep for auth context
   const router = useRouter();
   const { selectedStudent } = useStudentContext();
-  const {
-    subscription,
-    nextClass,
-    weekClasses,
-    recentCheckIns,
-    loading,
-    error,
-    refetch,
-  } = useGuardianStudentHome();
+  const { subscription, recentCheckIns, loading, error, refetch } =
+    useGuardianStudentHome();
   const { invoices } = useGuardianInvoices();
+  const { currentGraduation, monthlyStats } = useGuardianProgress();
+  const { checkIns } = useGuardianCheckIns();
   const { OfflineBanner } = useNetworkStatusIndicator();
 
   // Redirect to select-student if no student is selected
@@ -51,105 +48,64 @@ export default function GuardianHomeScreen() {
     return null; // Will redirect
   }
 
-  const formatDate = (dateString: string): string => {
-    const date = new Date(dateString);
-    const today = new Date();
-    const tomorrow = new Date(today);
-    tomorrow.setDate(today.getDate() + 1);
-
-    if (date.toDateString() === today.toDateString()) {
-      return 'Hoje';
-    }
-    if (date.toDateString() === tomorrow.toDateString()) {
-      return 'Amanhã';
+  // Calculate financial status
+  const financialStatus = useMemo(() => {
+    if (!subscription) {
+      return { text: 'Sem assinatura', color: '#6B7280', urgent: false };
     }
 
-    const weekdays = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
-    return weekdays[date.getDay()];
-  };
+    const overdueInvoices = invoices.filter((inv) => inv.status === 'overdue');
+    if (overdueInvoices.length > 0) {
+      return { text: 'Vencido', color: '#EF4444', urgent: true };
+    }
 
-  const formatTime = (timeString: string): string => {
-    const [hours, minutes] = timeString.split(':');
-    return `${hours}:${minutes}`;
-  };
+    const pendingInvoices = invoices.filter((inv) => inv.status === 'open');
+    if (pendingInvoices.length > 0) {
+      return { text: 'Pendente', color: '#F59E0B', urgent: false };
+    }
 
-  const formatFullDate = (dateString: string): string => {
-    const date = new Date(dateString);
-    return date.toLocaleDateString('pt-BR', {
-      day: 'numeric',
-      month: 'long',
+    if (subscription.status === 'active') {
+      return { text: 'Em dia', color: '#10B981', urgent: false };
+    }
+
+    if (subscription.status === 'past_due') {
+      return { text: 'Em atraso', color: '#F59E0B', urgent: true };
+    }
+
+    return { text: 'Inativo', color: '#6B7280', urgent: false };
+  }, [subscription, invoices]);
+
+  // Calculate recent attendance consistency (last 30 days)
+  const attendanceSummary = useMemo(() => {
+    const now = new Date();
+    const thirtyDaysAgo = new Date(now);
+    thirtyDaysAgo.setDate(now.getDate() - 30);
+
+    const recentCheckIns = checkIns.filter((ci) => {
+      const checkInDate = new Date(ci.checked_in_at);
+      return checkInDate >= thirtyDaysAgo;
     });
-  };
 
-  const getSubscriptionStatusText = (): string => {
-    if (!subscription) return 'Erro: Sem assinatura';
-    if (subscription.status === 'active') return 'Assinatura ativa';
-    if (subscription.status === 'past_due') return 'Assinatura em atraso';
-    return 'Assinatura inativa';
-  };
+    const totalDays = 30;
+    const daysWithCheckIns = new Set(
+      recentCheckIns.map((ci) => new Date(ci.checked_in_at).toDateString())
+    ).size;
 
-  const getSubscriptionStatusColor = (): string => {
-    if (!subscription) return '#EF4444';
-    if (subscription.status === 'active') return '#10B981';
-    if (subscription.status === 'past_due') return '#F59E0B';
-    return '#EF4444';
-  };
+    const consistency = Math.round((daysWithCheckIns / totalDays) * 100);
 
-  // Mock notifications/alerts
-  const mockAlerts: Array<{
-    id: string;
-    type: 'warning' | 'info' | 'error';
-    message: string;
-    action?: () => void;
-  }> = [];
+    return {
+      count: recentCheckIns.length,
+      days: daysWithCheckIns,
+      consistency,
+    };
+  }, [checkIns]);
 
-  // Add alert for canceled subscription
-  if (subscription?.status === 'canceled') {
-    mockAlerts.push({
-      id: 'canceled-subscription',
-      type: 'error',
-      message: `${selectedStudent.full_name}: Assinatura cancelada. Entre em contato com a escola para reativar.`,
-      action: () => router.push('./invoices' as any),
-    });
-  }
-
-  // Add alert for overdue subscription
-  if (subscription?.status === 'past_due') {
-    mockAlerts.push({
-      id: 'overdue',
-      type: 'warning',
-      message: `${selectedStudent.full_name}: Assinatura em atraso. Regularize para continuar treinando.`,
-      action: () => router.push('./invoices' as any),
-    });
-  }
-
-  // Add alert for no subscription
-  if (!subscription) {
-    mockAlerts.push({
-      id: 'no-subscription',
-      type: 'error',
-      message: `${selectedStudent.full_name}: Erro - sem assinatura vinculada. Entre em contato com a administração.`,
-    });
-  }
-
-  // Add alert for overdue invoices
-  const overdueInvoices = invoices.filter((inv) => inv.status === 'overdue');
-  if (overdueInvoices.length > 0) {
-    const totalOverdue = overdueInvoices.reduce(
-      (sum, inv) => sum + inv.amount,
-      0
-    );
-    const totalFormatted = new Intl.NumberFormat('pt-BR', {
+  const formatCurrency = (amount: number): string => {
+    return new Intl.NumberFormat('pt-BR', {
       style: 'currency',
       currency: 'BRL',
-    }).format(totalOverdue / 100);
-    mockAlerts.push({
-      id: 'overdue-invoices',
-      type: 'error',
-      message: `${selectedStudent.full_name}: ${overdueInvoices.length} fatura(s) vencida(s) totalizando ${totalFormatted}.`,
-      action: () => router.push('./invoices' as any),
-    });
-  }
+    }).format(amount / 100);
+  };
 
   if (loading) {
     return (
@@ -183,7 +139,7 @@ export default function GuardianHomeScreen() {
     <Screen style={styles.container}>
       {OfflineBanner}
       <Header
-        title="Home"
+        title="Resumo"
         right={
           <TouchableOpacity
             onPress={() => router.push('/(guardian)/select-student')}
@@ -202,232 +158,129 @@ export default function GuardianHomeScreen() {
         showsVerticalScrollIndicator={false}
       >
         <Stack gap={24} style={styles.content}>
-          {/* Student Context Banner */}
-          <View style={styles.studentBanner}>
-            <View style={styles.studentBannerContent}>
-              <Avatar
-                src={selectedStudent.avatar_url || undefined}
-                name={selectedStudent.full_name}
-                size="medium"
-              />
-              <View style={styles.studentBannerInfo}>
-                <Text style={styles.studentBannerLabel}>Visualizando</Text>
-                <Text style={styles.studentBannerName}>
-                  {selectedStudent.full_name}
-                </Text>
-              </View>
+          {/* Student Name and Context */}
+          <View style={styles.studentHeader}>
+            <Avatar
+              src={selectedStudent.avatar_url || undefined}
+              name={selectedStudent.full_name}
+              size="large"
+            />
+            <View style={styles.studentInfo}>
+              <Text style={styles.studentName}>
+                {selectedStudent.full_name}
+              </Text>
+              <TouchableOpacity
+                onPress={() => router.push('/(guardian)/select-student')}
+                style={styles.changeStudentButton}
+              >
+                <Text style={styles.changeStudentText}>Trocar aluno</Text>
+                <Ionicons name="swap-horizontal" size={16} color="#6366F1" />
+              </TouchableOpacity>
             </View>
-            <TouchableOpacity
-              onPress={() => router.push('/(guardian)/select-student')}
-              style={styles.changeStudentButton}
-            >
-              <Ionicons name="swap-horizontal" size={20} color="#6366F1" />
-              <Text style={styles.changeStudentText}>Trocar</Text>
-            </TouchableOpacity>
           </View>
 
-          {/* Alerts */}
-          {mockAlerts.length > 0 && (
-            <View style={styles.alertsContainer}>
-              {mockAlerts.map((alert) => (
-                <TouchableOpacity
-                  key={alert.id}
-                  style={[
-                    styles.alertCard,
-                    alert.type === 'error' && styles.alertCardError,
-                    alert.type === 'warning' && styles.alertCardWarning,
-                    alert.type === 'info' && styles.alertCardInfo,
-                  ]}
-                  onPress={alert.action}
-                  activeOpacity={alert.action ? 0.7 : 1}
-                >
-                  <Ionicons
-                    name={
-                      alert.type === 'error'
-                        ? 'alert-circle'
-                        : alert.type === 'warning'
-                          ? 'warning'
-                          : 'information-circle'
-                    }
-                    size={20}
-                    color={
-                      alert.type === 'error'
-                        ? '#EF4444'
-                        : alert.type === 'warning'
-                          ? '#F59E0B'
-                          : '#3B82F6'
-                    }
-                  />
-                  <Text style={styles.alertText}>{alert.message}</Text>
-                  {alert.action && (
-                    <Ionicons
-                      name="chevron-forward"
-                      size={20}
-                      color="#6B7280"
-                    />
-                  )}
-                </TouchableOpacity>
-              ))}
-            </View>
-          )}
-
-          {/* Subscription Status */}
-          <Card padding="medium">
-            <View style={styles.subscriptionCard}>
-              <View style={styles.subscriptionInfo}>
-                <Text style={styles.subscriptionLabel}>
-                  Status da Assinatura
-                </Text>
-                <View style={styles.subscriptionStatus}>
+          {/* Summary Cards - All visible without scrolling */}
+          <View style={styles.summaryGrid}>
+            {/* Current Belt/Progress */}
+            <Card padding="medium" style={styles.summaryCard}>
+              <Text style={styles.summaryLabel}>Faixa atual</Text>
+              {currentGraduation ? (
+                <View style={styles.beltInfo}>
                   <View
                     style={[
-                      styles.subscriptionDot,
-                      { backgroundColor: getSubscriptionStatusColor() },
+                      styles.beltCircle,
+                      { backgroundColor: currentGraduation.belt_color },
                     ]}
                   />
-                  <Text style={styles.subscriptionText}>
-                    {getSubscriptionStatusText()}
-                  </Text>
+                  <Text style={styles.beltName}>{currentGraduation.name}</Text>
                 </View>
+              ) : (
+                <Text style={styles.summaryValue}>Sem graduação</Text>
+              )}
+              <TouchableOpacity
+                style={styles.summaryAction}
+                onPress={() => router.push('./progress' as any)}
+              >
+                <Text style={styles.summaryActionText}>Ver progresso</Text>
+                <Ionicons name="chevron-forward" size={16} color="#6366F1" />
+              </TouchableOpacity>
+            </Card>
+
+            {/* Attendance Summary */}
+            <Card padding="medium" style={styles.summaryCard}>
+              <Text style={styles.summaryLabel}>Presença (30 dias)</Text>
+              <Text style={styles.summaryValue}>
+                {attendanceSummary.count} aulas
+              </Text>
+              <Text style={styles.summarySubtext}>
+                {attendanceSummary.days} dias com presença
+              </Text>
+              <TouchableOpacity
+                style={styles.summaryAction}
+                onPress={() => router.push('./check-ins' as any)}
+              >
+                <Text style={styles.summaryActionText}>Ver histórico</Text>
+                <Ionicons name="chevron-forward" size={16} color="#6366F1" />
+              </TouchableOpacity>
+            </Card>
+
+            {/* Financial Status */}
+            <Card padding="medium" style={styles.summaryCard}>
+              <Text style={styles.summaryLabel}>Status financeiro</Text>
+              <View style={styles.financialStatus}>
+                <View
+                  style={[
+                    styles.statusDot,
+                    { backgroundColor: financialStatus.color },
+                  ]}
+                />
+                <Text style={styles.summaryValue}>{financialStatus.text}</Text>
               </View>
-              {subscription?.prices?.products?.name && (
-                <Text style={styles.subscriptionPlan}>
-                  {subscription.prices.products.name}
+              {subscription?.prices?.amount && (
+                <Text style={styles.summarySubtext}>
+                  {formatCurrency(subscription.prices.amount)}/mês
                 </Text>
               )}
-            </View>
-          </Card>
-
-          {/* Next Class */}
-          {nextClass ? (
-            <Card padding="medium">
-              <Text style={styles.sectionTitle}>Próxima Aula</Text>
-              <View style={styles.nextClassCard}>
-                <View style={styles.nextClassInfo}>
-                  <Text style={styles.nextClassName}>
-                    {nextClass.classes?.name || 'Aula'}
-                  </Text>
-                  <View style={styles.nextClassDateTime}>
-                    <Ionicons name="calendar" size={16} color="#6B7280" />
-                    <Text style={styles.nextClassDate}>
-                      {formatDate(nextClass.occurrence_date)} -{' '}
-                      {formatFullDate(nextClass.occurrence_date)}
-                    </Text>
-                  </View>
-                  <View style={styles.nextClassDateTime}>
-                    <Ionicons name="time" size={16} color="#6B7280" />
-                    <Text style={styles.nextClassTime}>
-                      {formatTime(nextClass.start_time)} -{' '}
-                      {formatTime(nextClass.end_time)}
-                    </Text>
-                  </View>
-                </View>
-                <TouchableOpacity
-                  style={styles.viewClassButton}
-                  onPress={() =>
-                    router.push(`/(guardian)/classes/${nextClass.id}` as any)
-                  }
-                >
-                  <Text style={styles.viewClassButtonText}>Ver Aula</Text>
-                </TouchableOpacity>
-              </View>
+              <TouchableOpacity
+                style={styles.summaryAction}
+                onPress={() => router.push('./invoices' as any)}
+              >
+                <Text style={styles.summaryActionText}>Ver faturas</Text>
+                <Ionicons name="chevron-forward" size={16} color="#6366F1" />
+              </TouchableOpacity>
             </Card>
-          ) : (
-            <Card padding="medium">
-              <View style={styles.emptyClassContainer}>
-                <Ionicons name="calendar-outline" size={48} color="#9CA3AF" />
-                <Text style={styles.emptyClassTitle}>
-                  Nenhuma aula agendada
-                </Text>
-                <Text style={styles.emptyClassDescription}>
-                  Não há aulas agendadas para esta semana.
-                </Text>
-                <Button
-                  title="Ver todas as aulas"
-                  onPress={() => router.push('./classes' as any)}
-                  variant="secondary"
-                  style={styles.emptyClassButton}
-                />
-              </View>
-            </Card>
-          )}
-
-          {/* Quick Actions */}
-          <View style={styles.quickActions}>
-            <TouchableOpacity
-              style={styles.quickActionCard}
-              onPress={() => router.push('./invoices' as any)}
-            >
-              <Ionicons name="receipt" size={24} color="#6366F1" />
-              <Text style={styles.quickActionText}>Faturas</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={styles.quickActionCard}
-              onPress={() => router.push('./classes' as any)}
-            >
-              <Ionicons name="calendar" size={24} color="#6366F1" />
-              <Text style={styles.quickActionText}>Aulas</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={styles.quickActionCard}
-              onPress={() => router.push('./progress' as any)}
-            >
-              <Ionicons name="trophy" size={24} color="#6366F1" />
-              <Text style={styles.quickActionText}>Progresso</Text>
-            </TouchableOpacity>
           </View>
 
-          {/* Week Classes */}
-          {weekClasses.length > 0 && (
-            <View style={styles.section}>
-              <Text style={styles.sectionTitle}>Aulas da Semana</Text>
-              <Stack gap={12}>
-                {weekClasses.map((classOccurrence) => {
-                  const hasCheckedIn = recentCheckIns.some(
-                    (checkIn) =>
-                      checkIn.class_occurrence_id === classOccurrence.id
-                  );
-                  return (
-                    <TouchableOpacity
-                      key={classOccurrence.id}
-                      style={styles.classCard}
-                      onPress={() =>
-                        router.push(
-                          `/(guardian)/classes/${classOccurrence.id}` as any
-                        )
-                      }
-                    >
-                      <View style={styles.classCardHeader}>
-                        <View style={styles.classCardInfo}>
-                          <Text style={styles.classCardName}>
-                            {classOccurrence.classes?.name || 'Aula'}
-                          </Text>
-                          <View style={styles.classCardDateTime}>
-                            <Text style={styles.classCardDate}>
-                              {formatDate(classOccurrence.occurrence_date)} -{' '}
-                              {formatTime(classOccurrence.start_time)}
-                            </Text>
-                          </View>
-                        </View>
-                        {hasCheckedIn && (
-                          <View style={styles.checkInBadge}>
-                            <Ionicons
-                              name="checkmark-circle"
-                              size={20}
-                              color="#10B981"
-                            />
-                            <Text style={styles.checkInBadgeText}>
-                              Presente
-                            </Text>
-                          </View>
-                        )}
-                      </View>
-                    </TouchableOpacity>
-                  );
-                })}
-              </Stack>
-            </View>
-          )}
+          {/* Quick Access Links */}
+          <Card padding="medium">
+            <Text style={styles.sectionTitle}>Acesso rápido</Text>
+            <Stack gap={12} style={styles.quickLinks}>
+              <TouchableOpacity
+                style={styles.quickLink}
+                onPress={() => router.push('./progress' as any)}
+              >
+                <Ionicons name="trophy-outline" size={20} color="#6B7280" />
+                <Text style={styles.quickLinkText}>Progresso detalhado</Text>
+                <Ionicons name="chevron-forward" size={20} color="#9CA3AF" />
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.quickLink}
+                onPress={() => router.push('./check-ins' as any)}
+              >
+                <Ionicons name="calendar-outline" size={20} color="#6B7280" />
+                <Text style={styles.quickLinkText}>Histórico de presença</Text>
+                <Ionicons name="chevron-forward" size={20} color="#9CA3AF" />
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.quickLink}
+                onPress={() => router.push('./invoices' as any)}
+              >
+                <Ionicons name="receipt-outline" size={20} color="#6B7280" />
+                <Text style={styles.quickLinkText}>Faturas e pagamentos</Text>
+                <Ionicons name="chevron-forward" size={20} color="#9CA3AF" />
+              </TouchableOpacity>
+            </Stack>
+          </Card>
         </Stack>
       </ScrollView>
     </Screen>
@@ -474,245 +327,117 @@ const styles = StyleSheet.create({
   content: {
     flex: 1,
   },
-  studentBanner: {
+  studentHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: '#EEF2FF',
-    borderRadius: 12,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: '#C7D2FE',
+    gap: 16,
+    marginBottom: 8,
   },
-  studentBannerContent: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flex: 1,
-    gap: 12,
-  },
-  studentBannerInfo: {
+  studentInfo: {
     flex: 1,
   },
-  studentBannerLabel: {
-    fontSize: 12,
-    color: '#6366F1',
-    fontWeight: '500',
-    marginBottom: 2,
-  },
-  studentBannerName: {
-    fontSize: 16,
+  studentName: {
+    fontSize: 24,
     fontWeight: '600',
     color: '#111827',
+    marginBottom: 8,
   },
   changeStudentButton: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    backgroundColor: '#FFFFFF',
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: '#C7D2FE',
+    alignSelf: 'flex-start',
   },
   changeStudentText: {
     fontSize: 14,
     fontWeight: '500',
     color: '#6366F1',
   },
-  alertsContainer: {
-    gap: 12,
+  summaryGrid: {
+    gap: 16,
   },
-  alertCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#FEF3C7',
-    borderRadius: 12,
-    padding: 16,
-    gap: 12,
-    borderWidth: 1,
-    borderColor: '#FDE68A',
+  summaryCard: {
+    backgroundColor: '#FFFFFF',
   },
-  alertCardError: {
-    backgroundColor: '#FEE2E2',
-    borderColor: '#FECACA',
-  },
-  alertCardWarning: {
-    backgroundColor: '#FEF3C7',
-    borderColor: '#FDE68A',
-  },
-  alertCardInfo: {
-    backgroundColor: '#DBEAFE',
-    borderColor: '#BFDBFE',
-  },
-  alertText: {
-    flex: 1,
+  summaryLabel: {
     fontSize: 14,
-    color: '#111827',
-    lineHeight: 20,
-  },
-  subscriptionCard: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  subscriptionInfo: {
-    flex: 1,
-  },
-  subscriptionLabel: {
-    fontSize: 14,
+    fontWeight: '500',
     color: '#6B7280',
     marginBottom: 8,
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
   },
-  subscriptionStatus: {
+  summaryValue: {
+    fontSize: 20,
+    fontWeight: '600',
+    color: '#111827',
+    marginBottom: 4,
+  },
+  summarySubtext: {
+    fontSize: 14,
+    color: '#6B7280',
+    marginBottom: 12,
+  },
+  beltInfo: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    marginBottom: 12,
+  },
+  beltCircle: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    borderWidth: 2,
+    borderColor: '#E5E7EB',
+  },
+  beltName: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: '#111827',
+  },
+  financialStatus: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
+    marginBottom: 4,
   },
-  subscriptionDot: {
+  statusDot: {
     width: 8,
     height: 8,
     borderRadius: 4,
   },
-  subscriptionText: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#111827',
+  summaryAction: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    marginTop: 8,
   },
-  subscriptionPlan: {
+  summaryActionText: {
     fontSize: 14,
-    color: '#6B7280',
+    fontWeight: '500',
+    color: '#6366F1',
   },
   sectionTitle: {
-    fontSize: 20,
-    fontWeight: '600',
-    color: '#111827',
-    marginBottom: 16,
-  },
-  nextClassCard: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  nextClassInfo: {
-    flex: 1,
-  },
-  nextClassName: {
-    fontSize: 18,
-    fontWeight: '600',
-    color: '#111827',
-    marginBottom: 8,
-  },
-  nextClassDateTime: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    marginBottom: 4,
-  },
-  nextClassDate: {
-    fontSize: 14,
-    color: '#6B7280',
-  },
-  nextClassTime: {
-    fontSize: 14,
-    color: '#6B7280',
-  },
-  viewClassButton: {
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    backgroundColor: '#6366F1',
-    borderRadius: 8,
-  },
-  viewClassButtonText: {
-    fontSize: 14,
-    fontWeight: '500',
-    color: '#FFFFFF',
-  },
-  emptyClassContainer: {
-    alignItems: 'center',
-    padding: 24,
-  },
-  emptyClassTitle: {
-    fontSize: 18,
-    fontWeight: '600',
-    color: '#111827',
-    marginTop: 16,
-    marginBottom: 8,
-  },
-  emptyClassDescription: {
-    fontSize: 14,
-    color: '#6B7280',
-    textAlign: 'center',
-    marginBottom: 16,
-  },
-  emptyClassButton: {
-    marginTop: 8,
-  },
-  quickActions: {
-    flexDirection: 'row',
-    gap: 12,
-  },
-  quickActionCard: {
-    flex: 1,
-    backgroundColor: '#F9FAFB',
-    borderRadius: 12,
-    padding: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: '#E5E7EB',
-  },
-  quickActionText: {
-    fontSize: 14,
-    fontWeight: '500',
-    color: '#111827',
-    marginTop: 8,
-  },
-  section: {
-    marginTop: 8,
-  },
-  classCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 12,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: '#E5E7EB',
-  },
-  classCardHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  classCardInfo: {
-    flex: 1,
-  },
-  classCardName: {
     fontSize: 16,
     fontWeight: '600',
     color: '#111827',
-    marginBottom: 4,
+    marginBottom: 16,
   },
-  classCardDateTime: {
+  quickLinks: {
+    marginTop: 8,
+  },
+  quickLink: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: 12,
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#E5E7EB',
   },
-  classCardDate: {
-    fontSize: 14,
-    color: '#6B7280',
-  },
-  checkInBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: '#D1FAE5',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 6,
-  },
-  checkInBadgeText: {
-    fontSize: 12,
-    fontWeight: '500',
-    color: '#065F46',
+  quickLinkText: {
+    flex: 1,
+    fontSize: 16,
+    color: '#111827',
   },
 });

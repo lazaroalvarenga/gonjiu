@@ -8,9 +8,11 @@ export default function AdminLayout() {
       <Stack.Screen name="students" />
       <Stack.Screen name="students/new" />
       <Stack.Screen name="students/[id]" />
+      <Stack.Screen name="students/[id]/edit" />
       <Stack.Screen name="classes" />
       <Stack.Screen name="classes/new" />
       <Stack.Screen name="classes/[id]" />
+      <Stack.Screen name="finance" />
       <Stack.Screen name="invoices" />
       <Stack.Screen name="invoices/[id]" />
       <Stack.Screen name="products" />
@@ -19,6 +21,10 @@ export default function AdminLayout() {
       <Stack.Screen name="subscriptions" />
       <Stack.Screen name="subscriptions/new" />
       <Stack.Screen name="subscriptions/[id]" />
+      <Stack.Screen name="instructors" />
+      <Stack.Screen name="instructors/new" />
+      <Stack.Screen name="instructors/[id]" />
+      <Stack.Screen name="settings" />
     </Stack>
   );
 }

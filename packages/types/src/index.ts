@@ -31,6 +31,10 @@ export const CompanySchema = z.object({
   name: z.string(),
   pix_key: z.string().nullable(),
   logo_url: z.string().url().nullable(),
+  notification_email: z.string().email().nullable(),
+  notification_phone: z.string().nullable(),
+  payment_notifications_enabled: z.boolean(),
+  email_notifications_enabled: z.boolean(),
   created_at: z.string(),
   updated_at: z.string(),
 });
@@ -41,6 +45,10 @@ export const UpdateCompanySchema = z.object({
   name: z.string().min(1).optional(),
   pix_key: z.string().nullable().optional(),
   logo_url: z.string().url().nullable().optional(),
+  notification_email: z.string().email().nullable().optional(),
+  notification_phone: z.string().nullable().optional(),
+  payment_notifications_enabled: z.boolean().optional(),
+  email_notifications_enabled: z.boolean().optional(),
 });
 
 export type UpdateCompany = z.infer<typeof UpdateCompanySchema>;
@@ -267,6 +275,8 @@ export const ClassSchema = z.object({
   start_time: z.string(), // TIME format
   end_time: z.string(), // TIME format
   active: z.boolean(),
+  instructor_id: z.string().uuid().nullable(),
+  capacity: z.number().int().positive().nullable(),
   created_at: z.string(),
   updated_at: z.string(),
 });
@@ -281,6 +291,8 @@ export const CreateClassSchema = z.object({
   start_time: z.string().regex(/^\d{2}:\d{2}:\d{2}$/), // HH:MM:SS
   end_time: z.string().regex(/^\d{2}:\d{2}:\d{2}$/), // HH:MM:SS
   active: z.boolean().default(true),
+  instructor_id: z.string().uuid().optional(),
+  capacity: z.number().int().positive().nullable().optional(),
 });
 
 export type CreateClass = z.infer<typeof CreateClassSchema>;
@@ -335,6 +347,7 @@ export const InvoiceSchema = z.object({
   paid_at: z.string().nullable(),
   payment_method: PaymentMethodSchema.nullable(),
   pix_key: z.string().nullable(),
+  internal_note: z.string().nullable(),
   created_at: z.string(),
   updated_at: z.string(),
 });
@@ -346,6 +359,7 @@ export const UpdateInvoiceSchema = z.object({
   paid_at: z.string().optional(),
   payment_method: PaymentMethodSchema.optional(),
   pix_key: z.string().optional(),
+  internal_note: z.string().nullable().optional(),
 });
 
 export type UpdateInvoice = z.infer<typeof UpdateInvoiceSchema>;

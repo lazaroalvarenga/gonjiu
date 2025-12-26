@@ -1,277 +1,158 @@
-import React, { useState, useEffect } from 'react';
+import React, { useMemo } from 'react';
 import {
   View,
   StyleSheet,
   Text,
   ScrollView,
-  TouchableOpacity,
-  Alert,
   ActivityIndicator,
-  Switch,
 } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
-import { Screen, Button, Header, Input, LoadingBar, Card } from '@gonjiu/ui';
-import { useAuth } from '../../../hooks/useAuth';
-import { useAdminClass } from '../../../hooks/useAdminClass';
-import { useUpdateClass } from '../../../hooks/useUpdateClass';
+import {
+  Screen,
+  Header,
+  Card,
+  LoadingBar,
+  EmptyState,
+  Button,
+} from '@gonjiu/ui';
+import { useClassOccurrence } from '../../../hooks/useClassOccurrence';
+import { useAllCheckIns } from '../../../hooks/useAllCheckIns';
 import { Ionicons } from '@expo/vector-icons';
 
-const DAYS_OF_WEEK = [
-  { value: 0, label: 'Domingo' },
-  { value: 1, label: 'Segunda' },
-  { value: 2, label: 'Terça' },
-  { value: 3, label: 'Quarta' },
-  { value: 4, label: 'Quinta' },
-  { value: 5, label: 'Sexta' },
-  { value: 6, label: 'Sábado' },
-];
-
-export default function ProfessorEditClassScreen() {
-  useAuth(); // Keep for auth context
+export default function InstructorClassDetailsScreen() {
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
   const {
-    classData,
+    classOccurrence,
     loading: classLoading,
     error: classError,
-    refetch,
-  } = useAdminClass(id || null);
-  const { updateClass, loading: updatingClass } = useUpdateClass();
+  } = useClassOccurrence(id || null);
+  const { checkIns, loading: checkInsLoading } = useAllCheckIns();
 
-  // Form state
-  const [name, setName] = useState('');
-  const [description, setDescription] = useState('');
-  const [dayOfWeek, setDayOfWeek] = useState<number>(1);
-  const [startTime, setStartTime] = useState('');
-  const [endTime, setEndTime] = useState('');
-  const [active, setActive] = useState(true);
-  const [hasChanges, setHasChanges] = useState(false);
-
-  // Initialize form with class data
-  useEffect(() => {
-    if (classData) {
-      setName(classData.name || '');
-      setDescription(classData.description || '');
-      setDayOfWeek(classData.day_of_week);
-      setStartTime(classData.start_time.slice(0, 5)); // HH:MM
-      setEndTime(classData.end_time.slice(0, 5)); // HH:MM
-      setActive(classData.active);
-      setHasChanges(false);
-    }
-  }, [classData]);
-
-  // Track changes
-  useEffect(() => {
-    if (classData) {
-      const changed =
-        name !== (classData.name || '') ||
-        description !== (classData.description || '') ||
-        dayOfWeek !== classData.day_of_week ||
-        startTime !== classData.start_time.slice(0, 5) ||
-        endTime !== classData.end_time.slice(0, 5) ||
-        active !== classData.active;
-      setHasChanges(changed);
-    }
-  }, [name, description, dayOfWeek, startTime, endTime, active, classData]);
-
-  const formatTime = (text: string): string => {
-    const digits = text.replace(/\D/g, '');
-    if (digits.length <= 2) {
-      return digits;
-    }
-    if (digits.length <= 4) {
-      return `${digits.slice(0, 2)}:${digits.slice(2)}`;
-    }
-    return `${digits.slice(0, 2)}:${digits.slice(2, 4)}`;
+  const formatTime = (timeString: string): string => {
+    const [hours, minutes] = timeString.split(':');
+    return `${hours}:${minutes}`;
   };
 
-  const handleSubmit = async () => {
-    if (!id || !classData) return;
-
-    // Validation
-    if (!name.trim()) {
-      Alert.alert('Erro', 'O nome da aula é obrigatório');
-      return;
-    }
-
-    if (!startTime || !endTime) {
-      Alert.alert('Erro', 'Horário de início e fim são obrigatórios');
-      return;
-    }
-
-    // Ensure times are in HH:MM:SS format
-    const formattedStartTime =
-      startTime.length === 5 ? `${startTime}:00` : startTime;
-    const formattedEndTime = endTime.length === 5 ? `${endTime}:00` : endTime;
-
-    const result = await updateClass(id, {
-      name: name.trim(),
-      description: description.trim() || null,
-      day_of_week: dayOfWeek,
-      start_time: formattedStartTime,
-      end_time: formattedEndTime,
-      active,
+  const formatDate = (dateString: string): string => {
+    const date = new Date(dateString);
+    return date.toLocaleDateString('pt-BR', {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
     });
-
-    if (result.success) {
-      Alert.alert('Sucesso', 'Aula atualizada com sucesso!');
-      await refetch();
-    } else {
-      Alert.alert('Erro', result.error || 'Não foi possível atualizar a aula');
-    }
   };
 
-  if (classLoading) {
+  // Get attendance summary
+  const attendanceCount = useMemo(() => {
+    if (!id) return 0;
+
+    const classCheckIns = checkIns.filter(
+      (ci) => ci.class_occurrence_id === id
+    );
+    const uniqueStudents = new Set(classCheckIns.map((ci) => ci.profile_id));
+
+    return uniqueStudents.size;
+  }, [id, checkIns]);
+
+  const loading = classLoading || checkInsLoading;
+
+  if (loading) {
     return (
       <Screen style={styles.container}>
+        <Header
+          title="Detalhes da Aula"
+          showBackButton
+          onBackPress={() => router.back()}
+        />
         <LoadingBar visible={true} />
         <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color="#6366F1" />
-          <Text style={styles.loadingText}>Carregando aula...</Text>
+          <ActivityIndicator size="large" color="#111827" />
         </View>
       </Screen>
     );
   }
 
-  if (classError || !classData) {
+  if (classError || !classOccurrence) {
     return (
       <Screen style={styles.container}>
         <Header
-          title="Editar Aula"
-          left={
-            <TouchableOpacity onPress={() => router.back()}>
-              <Ionicons name="arrow-back" size={24} color="#111827" />
-            </TouchableOpacity>
-          }
+          title="Detalhes da Aula"
+          showBackButton
+          onBackPress={() => router.back()}
         />
         <View style={styles.errorContainer}>
-          <Ionicons name="alert-circle-outline" size={48} color="#9CA3AF" />
-          <Text style={styles.errorText}>
-            {classError || 'Aula não encontrada'}
-          </Text>
-          <Button
-            title="Tentar novamente"
-            onPress={refetch}
-            variant="secondary"
-            style={styles.retryButton}
+          <EmptyState
+            icon={
+              <Ionicons name="alert-circle-outline" size={48} color="#9CA3AF" />
+            }
+            title="Erro ao carregar aula"
+            description={classError || 'Aula não encontrada'}
           />
         </View>
       </Screen>
     );
   }
 
+  const className = classOccurrence.classes?.name || 'Aula';
+
   return (
     <Screen style={styles.container}>
       <Header
-        title="Editar Aula"
-        left={
-          <TouchableOpacity onPress={() => router.back()}>
-            <Ionicons name="arrow-back" size={24} color="#111827" />
-          </TouchableOpacity>
-        }
+        title="Detalhes da Aula"
+        showBackButton
+        onBackPress={() => router.back()}
       />
-      <LoadingBar visible={updatingClass} />
-      <ScrollView
-        style={styles.scrollView}
-        contentContainerStyle={styles.scrollContent}
-      >
-        <Card padding="medium" style={styles.formCard}>
-          <View style={styles.formSection}>
-            <Text style={styles.label}>Nome da aula *</Text>
-            <Input
-              value={name}
-              onChangeText={setName}
-              placeholder="Ex: Jiu-Jitsu Iniciante"
-              autoCapitalize="words"
-            />
+
+      <ScrollView contentContainerStyle={styles.scrollContent}>
+        {/* Class Information - Visible without scrolling */}
+        <Card padding="medium" style={styles.infoCard}>
+          <Text style={styles.className}>{className}</Text>
+
+          <View style={styles.infoRow}>
+            <Ionicons name="calendar-outline" size={20} color="#6B7280" />
+            <Text style={styles.infoText}>
+              {formatDate(classOccurrence.occurrence_date)}
+            </Text>
           </View>
 
-          <View style={styles.formSection}>
-            <Text style={styles.label}>Descrição</Text>
-            <Input
-              value={description}
-              onChangeText={setDescription}
-              placeholder="Descrição opcional da aula"
-              multiline
-              numberOfLines={3}
-            />
-          </View>
-
-          <View style={styles.formSection}>
-            <Text style={styles.label}>Dia da semana *</Text>
-            <View style={styles.daysContainer}>
-              {DAYS_OF_WEEK.map((day) => (
-                <TouchableOpacity
-                  key={day.value}
-                  style={[
-                    styles.dayButton,
-                    dayOfWeek === day.value && styles.dayButtonActive,
-                  ]}
-                  onPress={() => setDayOfWeek(day.value)}
-                >
-                  <Text
-                    style={[
-                      styles.dayButtonText,
-                      dayOfWeek === day.value && styles.dayButtonTextActive,
-                    ]}
-                  >
-                    {day.label.slice(0, 3)}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-          </View>
-
-          <View style={styles.timeRow}>
-            <View style={[styles.formSection, styles.timeSection]}>
-              <Text style={styles.label}>Horário início *</Text>
-              <Input
-                value={startTime}
-                onChangeText={(text) => setStartTime(formatTime(text))}
-                placeholder="HH:MM"
-                keyboardType="numeric"
-                maxLength={5}
-              />
-            </View>
-
-            <View style={[styles.formSection, styles.timeSection]}>
-              <Text style={styles.label}>Horário fim *</Text>
-              <Input
-                value={endTime}
-                onChangeText={(text) => setEndTime(formatTime(text))}
-                placeholder="HH:MM"
-                keyboardType="numeric"
-                maxLength={5}
-              />
-            </View>
-          </View>
-
-          <View style={styles.formSection}>
-            <View style={styles.switchRow}>
-              <Text style={styles.label}>Aula ativa</Text>
-              <View style={styles.switchContainer}>
-                <Switch
-                  value={active}
-                  onValueChange={setActive}
-                  trackColor={{ false: '#D1D5DB', true: '#6366F1' }}
-                  thumbColor="#FFFFFF"
-                />
-              </View>
-            </View>
-            <Text style={styles.helperText}>
-              Aulas inativas não aparecem para os alunos
+          <View style={styles.infoRow}>
+            <Ionicons name="time-outline" size={20} color="#6B7280" />
+            <Text style={styles.infoText}>
+              {formatTime(classOccurrence.start_time)} -{' '}
+              {formatTime(classOccurrence.end_time)}
             </Text>
           </View>
         </Card>
 
-        <Button
-          title="Salvar alterações"
-          onPress={handleSubmit}
-          loading={updatingClass}
-          disabled={!hasChanges}
-          fullWidth
-          style={styles.submitButton}
-        />
+        {/* Attendance Status Summary - Visible without scrolling */}
+        <Card padding="medium" style={styles.statusCard}>
+          <Text style={styles.sectionLabel}>Presença</Text>
+          <View style={styles.attendanceSummary}>
+            <View style={styles.attendanceItem}>
+              <Text style={styles.attendanceValue}>{attendanceCount}</Text>
+              <Text style={styles.attendanceLabel}>
+                {attendanceCount === 1
+                  ? 'aluno confirmado'
+                  : 'alunos confirmados'}
+              </Text>
+            </View>
+          </View>
+        </Card>
+
+        {/* Actions */}
+        <View style={styles.actionsContainer}>
+          <Button
+            title="Ver lista de alunos"
+            onPress={() =>
+              router.push(`/(professor)/classes/${id}/students` as any)
+            }
+            fullWidth
+            variant="primary"
+            style={styles.actionButton}
+          />
+        </View>
       </ScrollView>
     </Screen>
   );
@@ -282,98 +163,75 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#F9FAFB',
   },
+  scrollContent: {
+    padding: 24,
+    paddingBottom: 48,
+  },
   loadingContainer: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
     padding: 24,
   },
-  loadingText: {
-    marginTop: 16,
-    fontSize: 16,
-    color: '#6B7280',
-  },
   errorContainer: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
     padding: 24,
-    gap: 16,
   },
-  errorText: {
-    fontSize: 16,
-    color: '#EF4444',
-    textAlign: 'center',
+  infoCard: {
+    backgroundColor: '#FFFFFF',
+    marginBottom: 16,
   },
-  retryButton: {
-    marginTop: 16,
-  },
-  scrollView: {
-    flex: 1,
-  },
-  scrollContent: {
-    padding: 24,
-    gap: 24,
-  },
-  formCard: {
-    gap: 20,
-  },
-  formSection: {
-    gap: 8,
-  },
-  label: {
-    fontSize: 14,
+  className: {
+    fontSize: 24,
     fontWeight: '600',
     color: '#111827',
+    marginBottom: 16,
   },
-  helperText: {
-    fontSize: 12,
-    color: '#6B7280',
-    marginTop: 4,
-  },
-  daysContainer: {
+  infoRow: {
     flexDirection: 'row',
-    gap: 8,
-    flexWrap: 'wrap',
-  },
-  dayButton: {
-    paddingVertical: 10,
-    paddingHorizontal: 16,
-    borderRadius: 8,
-    backgroundColor: '#F3F4F6',
-    borderWidth: 1,
-    borderColor: '#E5E7EB',
-    minWidth: 60,
     alignItems: 'center',
+    gap: 12,
+    marginBottom: 12,
   },
-  dayButtonActive: {
-    backgroundColor: '#6366F1',
-    borderColor: '#6366F1',
+  infoText: {
+    fontSize: 16,
+    color: '#6B7280',
   },
-  dayButtonText: {
-    fontSize: 14,
+  statusCard: {
+    backgroundColor: '#FFFFFF',
+    marginBottom: 16,
+  },
+  sectionLabel: {
+    fontSize: 12,
     fontWeight: '500',
     color: '#6B7280',
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+    marginBottom: 12,
   },
-  dayButtonTextActive: {
-    color: '#FFFFFF',
-  },
-  timeRow: {
+  attendanceSummary: {
     flexDirection: 'row',
-    gap: 12,
+    gap: 24,
   },
-  timeSection: {
+  attendanceItem: {
     flex: 1,
   },
-  switchRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+  attendanceValue: {
+    fontSize: 32,
+    fontWeight: '700',
+    color: '#111827',
+    marginBottom: 4,
   },
-  switchContainer: {
-    marginLeft: 16,
+  attendanceLabel: {
+    fontSize: 14,
+    color: '#6B7280',
   },
-  submitButton: {
-    marginTop: 8,
+  actionsContainer: {
+    gap: 12,
+  },
+  actionButton: {
+    marginBottom: 0,
   },
 });

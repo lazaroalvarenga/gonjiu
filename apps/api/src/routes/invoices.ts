@@ -1,6 +1,6 @@
 import { Router, Response } from 'express';
 import { createServerClient } from '@gonjiu/supabase';
-import { UpdateInvoiceSchema } from '@gonjiu/types';
+import { UpdateInvoiceSchema, type UpdateInvoice } from '@gonjiu/types';
 import {
   authenticate,
   requireRole,
@@ -26,9 +26,15 @@ router.get(
 
       const supabase = createServerClient(supabaseUrl, supabaseKey);
 
+      // Select fields - exclude internal_note for non-admins
+      const selectFields =
+        req.user!.role === 'admin'
+          ? '*, subscriptions(*, prices(*, products(*)))'
+          : 'id, subscription_id, status, amount, currency, due_date, paid_at, payment_method, pix_key, created_at, updated_at, subscriptions(*, prices(*, products(*)))';
+
       const { data: invoices, error } = await supabase
         .from('invoices')
-        .select('*, subscriptions(*, prices(*, products(*)))')
+        .select(selectFields)
         .eq('subscriptions.profile_id', profileId)
         .order('due_date', { ascending: false })
         .limit(100);
@@ -64,9 +70,15 @@ router.get(
 
       const supabase = createServerClient(supabaseUrl, supabaseKey);
 
+      // Select fields - exclude internal_note for non-admins
+      const selectFields =
+        req.user!.role === 'admin'
+          ? '*, subscriptions(*, prices(*, products(*)))'
+          : 'id, subscription_id, status, amount, currency, due_date, paid_at, payment_method, pix_key, created_at, updated_at, subscriptions(*, prices(*, products(*)))';
+
       const { data: invoice, error } = await supabase
         .from('invoices')
-        .select('*, subscriptions(*, prices(*, products(*)))')
+        .select(selectFields)
         .eq('id', id)
         .single();
 
@@ -76,7 +88,8 @@ router.get(
       }
 
       // Check access (user, guardian, or admin)
-      const profileId = invoice.subscriptions.profile_id;
+      const invoiceData = invoice as any;
+      const profileId = invoiceData.subscriptions?.profile_id;
       if (req.user!.role !== 'admin' && req.user!.id !== profileId) {
         // Check if user is guardian
         const { data: guardian } = await supabase
@@ -120,19 +133,20 @@ router.patch(
       const supabase = createServerClient(supabaseUrl, supabaseKey);
 
       // Get invoice to check access
-      const { data: invoice } = await supabase
+      const { data: invoice, error: invoiceError } = await supabase
         .from('invoices')
         .select('*, subscriptions!inner(profile_id)')
         .eq('id', id)
         .single();
 
-      if (!invoice) {
+      if (invoiceError || !invoice) {
         res.status(404).json({ error: 'Invoice not found' });
         return;
       }
 
       // Check access
-      const profileId = invoice.subscriptions.profile_id;
+      const invoiceData = invoice as any;
+      const profileId = invoiceData.subscriptions?.profile_id;
       if (req.user!.role === 'guardian') {
         const { data: guardian } = await supabase
           .from('profile_guardians')
@@ -147,7 +161,7 @@ router.patch(
         }
 
         // Guardians can only update payment info, not status
-        if (payload.status && payload.status !== invoice.status) {
+        if (payload.status && payload.status !== invoiceData.status) {
           res
             .status(403)
             .json({ error: 'Guardians cannot change invoice status' });
@@ -156,12 +170,23 @@ router.patch(
       }
 
       // Update invoice
-      const updateData: any = {};
+      const updateData: Record<string, any> = {};
       if (payload.status) updateData.status = payload.status;
       if (payload.paid_at) updateData.paid_at = payload.paid_at;
       if (payload.payment_method)
         updateData.payment_method = payload.payment_method;
       if (payload.pix_key) updateData.pix_key = payload.pix_key;
+
+      // Only admins can update internal_note
+      const payloadWithNote = payload as UpdateInvoice & {
+        internal_note?: string | null;
+      };
+      if (
+        payloadWithNote.internal_note !== undefined &&
+        req.user!.role === 'admin'
+      ) {
+        updateData.internal_note = payloadWithNote.internal_note || null;
+      }
 
       // If marking as paid, set paid_at if not provided
       if (payload.status === 'paid' && !payload.paid_at) {
@@ -183,10 +208,11 @@ router.patch(
 
       // If invoice is paid, update subscription status
       if (payload.status === 'paid') {
+        const invoiceWithSub = invoice as any;
         await supabase
           .from('subscriptions')
           .update({ status: 'active' })
-          .eq('id', invoice.subscription_id);
+          .eq('id', invoiceWithSub.subscription_id);
       }
 
       res.json(updatedInvoice);

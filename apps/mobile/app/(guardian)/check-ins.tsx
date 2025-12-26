@@ -14,11 +14,13 @@ import { useGuardianCheckIns } from '../../hooks/useGuardianCheckIns';
 import { useStudentContext } from '../../contexts/StudentContext';
 import { Ionicons } from '@expo/vector-icons';
 
+type PeriodFilter = 'all' | 'week' | 'month' | '3months' | '6months' | 'year';
+
 export default function GuardianCheckInsScreen() {
   useAuth(); // Keep for auth context
   const router = useRouter();
   const { selectedStudent } = useStudentContext();
-  const [filter, setFilter] = useState<'all' | 'week' | 'month'>('all');
+  const [periodFilter, setPeriodFilter] = useState<PeriodFilter>('all');
   const { checkIns, loading, error, refetch } = useGuardianCheckIns();
 
   // Redirect if no student selected
@@ -34,20 +36,9 @@ export default function GuardianCheckInsScreen() {
 
   const formatDate = (dateString: string): string => {
     const date = new Date(dateString);
-    const today = new Date();
-    const yesterday = new Date(today);
-    yesterday.setDate(today.getDate() - 1);
-
-    if (date.toDateString() === today.toDateString()) {
-      return 'Hoje';
-    }
-    if (date.toDateString() === yesterday.toDateString()) {
-      return 'Ontem';
-    }
-
     return date.toLocaleDateString('pt-BR', {
       day: 'numeric',
-      month: 'long',
+      month: 'short',
       year: 'numeric',
     });
   };
@@ -60,50 +51,147 @@ export default function GuardianCheckInsScreen() {
     });
   };
 
-  const formatTimeRange = (startTime: string, endTime: string): string => {
-    const start = startTime.split(':').slice(0, 2).join(':');
-    const end = endTime.split(':').slice(0, 2).join(':');
+  const formatWeekRange = (startDate: Date, endDate: Date): string => {
+    const start = startDate.toLocaleDateString('pt-BR', {
+      day: 'numeric',
+      month: 'short',
+    });
+    const end = endDate.toLocaleDateString('pt-BR', {
+      day: 'numeric',
+      month: 'short',
+      year:
+        startDate.getFullYear() !== endDate.getFullYear()
+          ? 'numeric'
+          : undefined,
+    });
     return `${start} - ${end}`;
   };
 
+  const formatMonthYear = (date: Date): string => {
+    return date.toLocaleDateString('pt-BR', {
+      month: 'long',
+      year: 'numeric',
+    });
+  };
+
+  // Filter check-ins by period
   const filteredCheckIns = useMemo(() => {
     const now = new Date();
-    const weekAgo = new Date(now);
-    weekAgo.setDate(now.getDate() - 7);
-    const monthAgo = new Date(now);
-    monthAgo.setMonth(now.getMonth() - 1);
+    let cutoffDate = new Date(0); // All time
+
+    switch (periodFilter) {
+      case 'week':
+        cutoffDate = new Date(now);
+        cutoffDate.setDate(now.getDate() - 7);
+        break;
+      case 'month':
+        cutoffDate = new Date(now.getFullYear(), now.getMonth(), 1);
+        break;
+      case '3months':
+        cutoffDate = new Date(now.getFullYear(), now.getMonth() - 3, 1);
+        break;
+      case '6months':
+        cutoffDate = new Date(now.getFullYear(), now.getMonth() - 6, 1);
+        break;
+      case 'year':
+        cutoffDate = new Date(now.getFullYear(), 0, 1);
+        break;
+    }
 
     return checkIns.filter((checkIn) => {
       const checkInDate = new Date(checkIn.checked_in_at);
-      if (filter === 'week') return checkInDate >= weekAgo;
-      if (filter === 'month') return checkInDate >= monthAgo;
-      return true;
+      return checkInDate >= cutoffDate;
     });
-  }, [checkIns, filter]);
+  }, [checkIns, periodFilter]);
 
-  const totalCheckIns = filteredCheckIns.length;
-  const weekCheckIns = useMemo(() => {
-    const now = new Date();
-    const weekAgo = new Date(now);
-    weekAgo.setDate(now.getDate() - 7);
-    return checkIns.filter((checkIn) => {
-      const checkInDate = new Date(checkIn.checked_in_at);
-      return checkInDate >= weekAgo;
-    }).length;
-  }, [checkIns]);
+  // Group check-ins by week or month for visual continuity
+  const groupedCheckIns = useMemo(() => {
+    if (
+      periodFilter === 'all' ||
+      periodFilter === '3months' ||
+      periodFilter === '6months' ||
+      periodFilter === 'year'
+    ) {
+      // Group by month
+      const grouped: Record<string, typeof filteredCheckIns> = {};
+
+      filteredCheckIns.forEach((checkIn) => {
+        const date = new Date(checkIn.checked_in_at);
+        const monthKey = formatMonthYear(date);
+        if (!grouped[monthKey]) {
+          grouped[monthKey] = [];
+        }
+        grouped[monthKey].push(checkIn);
+      });
+
+      // Sort months (most recent first)
+      const sortedMonths = Object.keys(grouped).sort((a, b) => {
+        const dateA = new Date(a);
+        const dateB = new Date(b);
+        return dateB.getTime() - dateA.getTime();
+      });
+
+      return sortedMonths.map((month) => ({
+        period: month,
+        type: 'month' as const,
+        checkIns: grouped[month].sort(
+          (a, b) =>
+            new Date(b.checked_in_at).getTime() -
+            new Date(a.checked_in_at).getTime()
+        ),
+      }));
+    } else {
+      // Group by week
+      const grouped: Record<string, typeof filteredCheckIns> = {};
+
+      filteredCheckIns.forEach((checkIn) => {
+        const date = new Date(checkIn.checked_in_at);
+        const weekStart = new Date(date);
+        weekStart.setDate(date.getDate() - date.getDay()); // Sunday
+        weekStart.setHours(0, 0, 0, 0);
+
+        const weekEnd = new Date(weekStart);
+        weekEnd.setDate(weekStart.getDate() + 6);
+        weekEnd.setHours(23, 59, 59, 999);
+
+        const weekKey = formatWeekRange(weekStart, weekEnd);
+        if (!grouped[weekKey]) {
+          grouped[weekKey] = [];
+        }
+        grouped[weekKey].push(checkIn);
+      });
+
+      // Sort weeks (most recent first)
+      const sortedWeeks = Object.keys(grouped).sort((a, b) => {
+        // Extract start date from week range
+        const dateA = new Date(a.split(' - ')[0]);
+        const dateB = new Date(b.split(' - ')[0]);
+        return dateB.getTime() - dateA.getTime();
+      });
+
+      return sortedWeeks.map((week) => ({
+        period: week,
+        type: 'week' as const,
+        checkIns: grouped[week].sort(
+          (a, b) =>
+            new Date(b.checked_in_at).getTime() -
+            new Date(a.checked_in_at).getTime()
+        ),
+      }));
+    }
+  }, [filteredCheckIns, periodFilter]);
 
   if (loading) {
     return (
       <Screen style={styles.container}>
         <Header
-          title={`Check-ins - ${selectedStudent.full_name}`}
+          title={`Presença - ${selectedStudent.full_name}`}
           showBackButton
           onBackPress={() => router.back()}
         />
         <LoadingBar visible={true} />
         <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color="#000000" />
-          <Text style={styles.loadingText}>Carregando check-ins...</Text>
+          <ActivityIndicator size="large" color="#111827" />
         </View>
       </Screen>
     );
@@ -113,7 +201,7 @@ export default function GuardianCheckInsScreen() {
     return (
       <Screen style={styles.container}>
         <Header
-          title={`Check-ins - ${selectedStudent.full_name}`}
+          title={`Presença - ${selectedStudent.full_name}`}
           showBackButton
           onBackPress={() => router.back()}
         />
@@ -122,12 +210,9 @@ export default function GuardianCheckInsScreen() {
             icon={
               <Ionicons name="alert-circle-outline" size={48} color="#9CA3AF" />
             }
-            title="Erro ao carregar check-ins"
+            title="Erro ao carregar presenças"
             description={error}
           />
-          <TouchableOpacity style={styles.retryButton} onPress={refetch}>
-            <Text style={styles.retryButtonText}>Tentar novamente</Text>
-          </TouchableOpacity>
         </View>
       </Screen>
     );
@@ -136,172 +221,168 @@ export default function GuardianCheckInsScreen() {
   return (
     <Screen style={styles.container}>
       <Header
-        title={`Check-ins - ${selectedStudent.full_name}`}
+        title={`Presença - ${selectedStudent.full_name}`}
         showBackButton
         onBackPress={() => router.back()}
       />
 
       <ScrollView contentContainerStyle={styles.scrollContent}>
-        {/* Student Context Banner */}
-        <View style={styles.studentBanner}>
-          <View style={styles.studentBannerContent}>
-            <Text style={styles.studentBannerLabel}>Visualizando</Text>
-            <Text style={styles.studentBannerName}>
-              {selectedStudent.full_name}
-            </Text>
-          </View>
-          <TouchableOpacity
-            onPress={() => router.push('/(guardian)/select-student' as any)}
-            style={styles.changeStudentButton}
+        {/* Period Filter */}
+        <View style={styles.filterContainer}>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.filterScroll}
           >
-            <Ionicons name="swap-horizontal" size={16} color="#6366F1" />
-            <Text style={styles.changeStudentText}>Trocar</Text>
-          </TouchableOpacity>
-        </View>
-
-        {/* Stats Summary */}
-        <View style={styles.statsContainer}>
-          <Card style={styles.statCard}>
-            <Text style={styles.statValue}>{totalCheckIns}</Text>
-            <Text style={styles.statLabel}>
-              {filter === 'all'
-                ? 'Total'
-                : filter === 'week'
-                  ? 'Esta semana'
-                  : 'Este mês'}
-            </Text>
-          </Card>
-          <Card style={styles.statCard}>
-            <Text style={styles.statValue}>{weekCheckIns}</Text>
-            <Text style={styles.statLabel}>Esta semana</Text>
-          </Card>
-        </View>
-
-        {/* Filters */}
-        <View style={styles.filtersContainer}>
-          <TouchableOpacity
-            style={[
-              styles.filterButton,
-              filter === 'all' && styles.filterButtonActive,
-            ]}
-            onPress={() => setFilter('all')}
-          >
-            <Text
-              style={[
-                styles.filterButtonText,
-                filter === 'all' && styles.filterButtonTextActive,
-              ]}
-            >
-              Todos
-            </Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[
-              styles.filterButton,
-              filter === 'week' && styles.filterButtonActive,
-            ]}
-            onPress={() => setFilter('week')}
-          >
-            <Text
-              style={[
-                styles.filterButtonText,
-                filter === 'week' && styles.filterButtonTextActive,
-              ]}
-            >
-              Semana
-            </Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[
-              styles.filterButton,
-              filter === 'month' && styles.filterButtonActive,
-            ]}
-            onPress={() => setFilter('month')}
-          >
-            <Text
-              style={[
-                styles.filterButtonText,
-                filter === 'month' && styles.filterButtonTextActive,
-              ]}
-            >
-              Mês
-            </Text>
-          </TouchableOpacity>
-        </View>
-
-        {/* Check-ins List */}
-        {filteredCheckIns.length === 0 ? (
-          <EmptyState
-            icon={
-              <Ionicons
-                name="checkmark-circle-outline"
-                size={48}
-                color="#9CA3AF"
-              />
-            }
-            title="Nenhum check-in encontrado"
-            description={`Não há check-ins registrados ${
-              filter === 'all'
-                ? ''
-                : filter === 'week'
-                  ? 'nesta semana'
-                  : 'neste mês'
-            }.`}
-          />
-        ) : (
-          <View style={styles.checkInsList}>
-            {filteredCheckIns.map((checkIn) => {
-              const classOcc = checkIn.class_occurrences;
-              const className = classOcc?.classes?.name || 'Aula';
-              const occurrenceDate = classOcc?.occurrence_date || '';
-              const startTime = classOcc?.start_time || '';
-              const endTime = classOcc?.end_time || '';
+            {(
+              [
+                'all',
+                'week',
+                'month',
+                '3months',
+                '6months',
+                'year',
+              ] as PeriodFilter[]
+            ).map((period) => {
+              const labels: Record<PeriodFilter, string> = {
+                all: 'Todo período',
+                week: 'Esta semana',
+                month: 'Este mês',
+                '3months': '3 meses',
+                '6months': '6 meses',
+                year: 'Este ano',
+              };
 
               return (
-                <Card key={checkIn.id} style={styles.checkInCard}>
-                  <View style={styles.checkInHeader}>
-                    <View style={styles.checkInInfo}>
-                      <Text style={styles.checkInClassName}>{className}</Text>
-                      {occurrenceDate && (
-                        <Text style={styles.checkInDate}>
-                          {formatDate(occurrenceDate)}
-                        </Text>
-                      )}
-                    </View>
-                    <Ionicons
-                      name="checkmark-circle"
-                      size={24}
-                      color="#10B981"
-                    />
-                  </View>
-
-                  <View style={styles.checkInDetails}>
-                    {startTime && endTime && (
-                      <View style={styles.checkInDetailRow}>
-                        <Ionicons
-                          name="time-outline"
-                          size={16}
-                          color="#6B7280"
-                        />
-                        <Text style={styles.checkInDetailText}>
-                          {formatTimeRange(startTime, endTime)}
-                        </Text>
-                      </View>
-                    )}
-                    <View style={styles.checkInDetailRow}>
-                      <Ionicons
-                        name="checkmark-outline"
-                        size={16}
-                        color="#6B7280"
-                      />
-                      <Text style={styles.checkInDetailText}>
-                        Check-in às {formatTime(checkIn.checked_in_at)}
-                      </Text>
-                    </View>
-                  </View>
-                </Card>
+                <TouchableOpacity
+                  key={period}
+                  style={[
+                    styles.filterButton,
+                    periodFilter === period && styles.filterButtonActive,
+                  ]}
+                  onPress={() => setPeriodFilter(period)}
+                >
+                  <Text
+                    style={[
+                      styles.filterButtonText,
+                      periodFilter === period && styles.filterButtonTextActive,
+                    ]}
+                  >
+                    {labels[period]}
+                  </Text>
+                </TouchableOpacity>
               );
             })}
+          </ScrollView>
+        </View>
+
+        {/* Attendance List */}
+        {groupedCheckIns.length === 0 ? (
+          <Card padding="large" style={styles.emptyCard}>
+            <EmptyState
+              icon={
+                <Ionicons name="calendar-outline" size={48} color="#9CA3AF" />
+              }
+              title="Nenhuma presença registrada"
+              description="O histórico de presenças aparecerá aqui quando houver dados."
+            />
+          </Card>
+        ) : (
+          <View style={styles.attendanceContainer}>
+            {groupedCheckIns.map((group, groupIndex) => (
+              <View key={group.period} style={styles.periodGroup}>
+                {/* Period Header */}
+                <View style={styles.periodHeader}>
+                  <Text style={styles.periodTitle}>
+                    {group.period.charAt(0).toUpperCase() +
+                      group.period.slice(1)}
+                  </Text>
+                  <Text style={styles.periodCount}>
+                    {group.checkIns.length}{' '}
+                    {group.checkIns.length === 1 ? 'presença' : 'presenças'}
+                  </Text>
+                </View>
+
+                {/* Check-ins List */}
+                <View style={styles.checkInsList}>
+                  {group.checkIns.map((checkIn, index) => {
+                    const classOcc = checkIn.class_occurrences;
+                    const className = classOcc?.classes?.name || 'Aula';
+                    const occurrenceDate = classOcc?.occurrence_date || '';
+                    const startTime = classOcc?.start_time || '';
+                    const endTime = classOcc?.end_time || '';
+
+                    const isLastInGroup = index === group.checkIns.length - 1;
+                    const isLastGroup =
+                      groupIndex === groupedCheckIns.length - 1;
+
+                    return (
+                      <View key={checkIn.id} style={styles.checkInItem}>
+                        {/* Timeline indicator */}
+                        <View style={styles.timelineContainer}>
+                          <View style={styles.timelineDot} />
+                          {!(isLastInGroup && isLastGroup) && (
+                            <View style={styles.timelineLine} />
+                          )}
+                        </View>
+
+                        {/* Check-in content */}
+                        <View style={styles.checkInContent}>
+                          <Card padding="medium" style={styles.checkInCard}>
+                            <View style={styles.checkInHeader}>
+                              <View style={styles.checkInInfo}>
+                                <Text style={styles.checkInClassName}>
+                                  {className}
+                                </Text>
+                                {occurrenceDate && (
+                                  <Text style={styles.checkInDate}>
+                                    {formatDate(occurrenceDate)}
+                                  </Text>
+                                )}
+                              </View>
+                              <View style={styles.presenceIndicator}>
+                                <Ionicons
+                                  name="checkmark-circle"
+                                  size={24}
+                                  color="#10B981"
+                                />
+                              </View>
+                            </View>
+
+                            <View style={styles.checkInDetails}>
+                              {startTime && endTime && (
+                                <View style={styles.checkInDetailRow}>
+                                  <Ionicons
+                                    name="time-outline"
+                                    size={16}
+                                    color="#6B7280"
+                                  />
+                                  <Text style={styles.checkInDetailText}>
+                                    {startTime.split(':').slice(0, 2).join(':')}{' '}
+                                    - {endTime.split(':').slice(0, 2).join(':')}
+                                  </Text>
+                                </View>
+                              )}
+                              <View style={styles.checkInDetailRow}>
+                                <Ionicons
+                                  name="checkmark-outline"
+                                  size={16}
+                                  color="#6B7280"
+                                />
+                                <Text style={styles.checkInDetailText}>
+                                  Confirmado às{' '}
+                                  {formatTime(checkIn.checked_in_at)}
+                                </Text>
+                              </View>
+                            </View>
+                          </Card>
+                        </View>
+                      </View>
+                    );
+                  })}
+                </View>
+              </View>
+            ))}
           </View>
         )}
       </ScrollView>
@@ -312,85 +393,42 @@ export default function GuardianCheckInsScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+    backgroundColor: '#F9FAFB',
   },
   scrollContent: {
     padding: 24,
-    gap: 24,
+    paddingBottom: 48,
   },
-  studentBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: '#EEF2FF',
-    borderRadius: 12,
-    padding: 12,
-    marginBottom: 16,
-    borderWidth: 1,
-    borderColor: '#C7D2FE',
-  },
-  studentBannerContent: {
+  loadingContainer: {
     flex: 1,
-  },
-  studentBannerLabel: {
-    fontSize: 12,
-    color: '#6366F1',
-    fontWeight: '500',
-    marginBottom: 2,
-  },
-  studentBannerName: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#111827',
-  },
-  changeStudentButton: {
-    flexDirection: 'row',
+    justifyContent: 'center',
     alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    backgroundColor: '#FFFFFF',
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: '#C7D2FE',
+    padding: 24,
   },
-  changeStudentText: {
-    fontSize: 12,
-    fontWeight: '500',
-    color: '#6366F1',
-  },
-  statsContainer: {
-    flexDirection: 'row',
-    gap: 12,
-  },
-  statCard: {
+  errorContainer: {
     flex: 1,
+    justifyContent: 'center',
     alignItems: 'center',
-    padding: 16,
+    padding: 24,
   },
-  statValue: {
-    fontSize: 32,
-    fontWeight: '700',
-    color: '#111827',
-    marginBottom: 4,
+  filterContainer: {
+    marginBottom: 24,
   },
-  statLabel: {
-    fontSize: 14,
-    color: '#6B7280',
-  },
-  filtersContainer: {
-    flexDirection: 'row',
-    gap: 8,
+  filterScroll: {
+    paddingRight: 24,
   },
   filterButton: {
-    flex: 1,
-    paddingVertical: 10,
     paddingHorizontal: 16,
-    borderRadius: 8,
-    backgroundColor: '#F3F4F6',
-    alignItems: 'center',
+    paddingVertical: 8,
+    borderRadius: 20,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+    marginRight: 8,
   },
   filterButtonActive: {
-    backgroundColor: '#000000',
+    backgroundColor: '#6366F1',
+    borderColor: '#6366F1',
   },
   filterButtonText: {
     fontSize: 14,
@@ -400,11 +438,60 @@ const styles = StyleSheet.create({
   filterButtonTextActive: {
     color: '#FFFFFF',
   },
+  attendanceContainer: {
+    gap: 32,
+  },
+  periodGroup: {
+    marginBottom: 8,
+  },
+  periodHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 16,
+  },
+  periodTitle: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: '#111827',
+  },
+  periodCount: {
+    fontSize: 14,
+    color: '#6B7280',
+  },
   checkInsList: {
-    gap: 12,
+    paddingLeft: 12,
+  },
+  checkInItem: {
+    flexDirection: 'row',
+    marginBottom: 16,
+  },
+  timelineContainer: {
+    width: 24,
+    alignItems: 'center',
+    marginRight: 16,
+  },
+  timelineDot: {
+    width: 12,
+    height: 12,
+    borderRadius: 6,
+    backgroundColor: '#10B981',
+    borderWidth: 2,
+    borderColor: '#FFFFFF',
+  },
+  timelineLine: {
+    width: 2,
+    flex: 1,
+    backgroundColor: '#E5E7EB',
+    marginTop: 4,
+    minHeight: 40,
+  },
+  checkInContent: {
+    flex: 1,
+    paddingBottom: 4,
   },
   checkInCard: {
-    padding: 16,
+    backgroundColor: '#FFFFFF',
   },
   checkInHeader: {
     flexDirection: 'row',
@@ -416,7 +503,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   checkInClassName: {
-    fontSize: 18,
+    fontSize: 16,
     fontWeight: '600',
     color: '#111827',
     marginBottom: 4,
@@ -424,6 +511,9 @@ const styles = StyleSheet.create({
   checkInDate: {
     fontSize: 14,
     color: '#6B7280',
+  },
+  presenceIndicator: {
+    marginLeft: 12,
   },
   checkInDetails: {
     gap: 8,
@@ -440,32 +530,7 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: '#6B7280',
   },
-  loadingContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    gap: 16,
-  },
-  loadingText: {
-    fontSize: 16,
-    color: '#6B7280',
-  },
-  errorContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 24,
-    gap: 24,
-  },
-  retryButton: {
-    paddingVertical: 12,
-    paddingHorizontal: 24,
-    backgroundColor: '#000000',
-    borderRadius: 8,
-  },
-  retryButtonText: {
-    color: '#FFFFFF',
-    fontSize: 16,
-    fontWeight: '600',
+  emptyCard: {
+    backgroundColor: '#FFFFFF',
   },
 });

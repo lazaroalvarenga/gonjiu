@@ -7,6 +7,7 @@ import {
   TouchableOpacity,
   Alert,
   ActivityIndicator,
+  Modal,
 } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import {
@@ -17,15 +18,14 @@ import {
   LoadingBar,
   EmptyState,
   Button,
+  Input,
 } from '@gonjiu/ui';
 import { useAuth } from '../../../hooks/useAuth';
 import { useInvoice } from '../../../hooks/useInvoice';
 import { useUpdateInvoice } from '../../../hooks/useUpdateInvoice';
 import { useStudentProfile } from '../../../hooks/useStudentProfile';
-import { InvoiceStatus, PaymentMethod } from '@gonjiu/types';
+import { InvoiceStatus } from '@gonjiu/types';
 import { Ionicons } from '@expo/vector-icons';
-import * as Clipboard from 'expo-clipboard';
-import { useCompany } from '../../../hooks/useCompany';
 
 export default function AdminInvoiceDetailsScreen() {
   useAuth(); // Keep for auth context
@@ -38,12 +38,12 @@ export default function AdminInvoiceDetailsScreen() {
     refetch,
   } = useInvoice(id || null);
   const { updateInvoice, loading: updatingInvoice } = useUpdateInvoice();
-  const { company, loading: companyLoading } = useCompany();
   const profileId = invoice?.subscriptions?.profile_id;
   const { student } = useStudentProfile(profileId || null);
 
-  const pixKey = company?.pix_key || invoice?.pix_key || null;
-  const loading = invoiceLoading || companyLoading;
+  const [showNoteModal, setShowNoteModal] = useState(false);
+  const [internalNote, setInternalNote] = useState('');
+  const [savingNote, setSavingNote] = useState(false);
 
   const formatCurrency = (amount: number) => {
     return new Intl.NumberFormat('pt-BR', {
@@ -72,19 +72,6 @@ export default function AdminInvoiceDetailsScreen() {
     });
   };
 
-  const getStatusColor = (status: InvoiceStatus) => {
-    switch (status) {
-      case 'paid':
-        return 'success';
-      case 'overdue':
-        return 'error';
-      case 'open':
-        return 'warning';
-      default:
-        return 'default';
-    }
-  };
-
   const getStatusText = (status: InvoiceStatus) => {
     switch (status) {
       case 'paid':
@@ -98,37 +85,12 @@ export default function AdminInvoiceDetailsScreen() {
     }
   };
 
-  const getPaymentMethodText = (method: PaymentMethod | null) => {
-    switch (method) {
-      case 'pix':
-        return 'PIX';
-      case 'manual':
-        return 'Manual';
-      default:
-        return 'Não informado';
-    }
-  };
-
-  const handleCopyPix = async () => {
-    if (!pixKey) {
-      Alert.alert('Erro', 'Chave PIX não configurada');
-      return;
-    }
-
-    try {
-      await Clipboard.setStringAsync(pixKey);
-      Alert.alert('Sucesso', 'Chave PIX copiada para a área de transferência');
-    } catch (error) {
-      Alert.alert('Erro', 'Não foi possível copiar a chave PIX');
-    }
-  };
-
   const handleMarkAsPaid = () => {
     if (!invoice || !id) return;
 
     Alert.alert(
-      'Confirmar pagamento',
-      `Deseja marcar esta fatura de ${formatCurrency(invoice.amount)} como paga?`,
+      'Marcar como paga',
+      `Tem certeza que deseja marcar esta fatura de ${formatCurrency(invoice.amount)} como paga?`,
       [
         { text: 'Cancelar', style: 'cancel' },
         {
@@ -154,44 +116,37 @@ export default function AdminInvoiceDetailsScreen() {
     );
   };
 
-  const handleMarkAsOverdue = () => {
-    if (!invoice || !id) return;
+  const handleSaveNote = async () => {
+    if (!id) return;
 
-    Alert.alert(
-      'Marcar como vencida',
-      `Deseja marcar esta fatura como vencida?`,
-      [
-        { text: 'Cancelar', style: 'cancel' },
-        {
-          text: 'Confirmar',
-          style: 'destructive',
-          onPress: async () => {
-            const result = await updateInvoice(id, {
-              status: 'overdue',
-            });
-
-            if (result.success) {
-              Alert.alert('Sucesso', 'Fatura marcada como vencida!');
-              await refetch();
-            } else {
-              Alert.alert(
-                'Erro',
-                result.error || 'Não foi possível atualizar a fatura'
-              );
-            }
-          },
-        },
-      ]
-    );
+    setSavingNote(true);
+    try {
+      // TODO: Add admin_note field to UpdateInvoice schema when backend supports it
+      // For now, we'll show a message that this feature is coming
+      Alert.alert(
+        'Nota interna',
+        'A funcionalidade de notas internas será implementada em breve.'
+      );
+      setShowNoteModal(false);
+      setInternalNote('');
+    } catch (err) {
+      Alert.alert('Erro', 'Não foi possível salvar a nota');
+    } finally {
+      setSavingNote(false);
+    }
   };
 
-  if (loading) {
+  if (invoiceLoading) {
     return (
       <Screen style={styles.container}>
+        <Header
+          title="Detalhes da Fatura"
+          showBackButton
+          onBackPress={() => router.back()}
+        />
         <LoadingBar visible={true} />
         <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color="#6366F1" />
-          <Text style={styles.loadingText}>Carregando fatura...</Text>
+          <ActivityIndicator size="large" color="#111827" />
         </View>
       </Screen>
     );
@@ -201,12 +156,9 @@ export default function AdminInvoiceDetailsScreen() {
     return (
       <Screen style={styles.container}>
         <Header
-          title="Fatura"
-          left={
-            <TouchableOpacity onPress={() => router.back()}>
-              <Ionicons name="arrow-back" size={24} color="#111827" />
-            </TouchableOpacity>
-          }
+          title="Detalhes da Fatura"
+          showBackButton
+          onBackPress={() => router.back()}
         />
         <View style={styles.errorContainer}>
           <EmptyState
@@ -243,118 +195,188 @@ export default function AdminInvoiceDetailsScreen() {
     <Screen style={styles.container}>
       <Header
         title="Detalhes da Fatura"
-        left={
-          <TouchableOpacity onPress={() => router.back()}>
-            <Ionicons name="arrow-back" size={24} color="#111827" />
-          </TouchableOpacity>
-        }
+        showBackButton
+        onBackPress={() => router.back()}
       />
       <LoadingBar visible={updatingInvoice} />
       <ScrollView
         style={styles.scrollView}
         contentContainerStyle={styles.scrollContent}
       >
-        {/* Status Badge */}
-        <View style={styles.statusContainer}>
-          <Badge
-            label={getStatusText(invoice.status)}
-            variant={getStatusColor(invoice.status)}
-            size="large"
-          />
-          {isOverdue && (
-            <Text style={styles.overdueDays}>
-              {daysOverdue} {daysOverdue === 1 ? 'dia' : 'dias'} de atraso
-            </Text>
-          )}
-        </View>
-
-        {/* Amount Card */}
-        <Card padding="medium" style={styles.amountCard}>
-          <Text style={styles.amountLabel}>Valor</Text>
-          <Text style={styles.amountValue}>
-            {formatCurrency(invoice.amount)}
-          </Text>
+        {/* Status as Primary Element */}
+        <Card padding="large" style={styles.statusCard}>
+          <View style={styles.statusHeader}>
+            <Badge
+              label={getStatusText(invoice.status)}
+              variant={isPaid ? 'success' : isOverdue ? 'error' : 'warning'}
+              size="large"
+            />
+            {isOverdue && (
+              <View style={styles.overdueInfo}>
+                <Ionicons name="alert-circle" size={20} color="#EF4444" />
+                <Text style={styles.overdueDays}>
+                  {daysOverdue} {daysOverdue === 1 ? 'dia' : 'dias'} de atraso
+                </Text>
+              </View>
+            )}
+          </View>
         </Card>
 
-        {/* Invoice Details */}
-        <Card padding="medium" style={styles.detailsCard}>
-          <View style={styles.detailRow}>
-            <Text style={styles.detailLabel}>Aluno</Text>
-            <Text style={styles.detailValue}>{studentName}</Text>
+        {/* Financial Grouping */}
+        <Card padding="medium" style={styles.financialCard}>
+          <Text style={styles.sectionTitle}>Informações Financeiras</Text>
+          <View style={styles.financialRow}>
+            <Text style={styles.financialLabel}>Valor</Text>
+            <Text style={styles.financialValue}>
+              {formatCurrency(invoice.amount)}
+            </Text>
           </View>
-          <View style={styles.detailRow}>
-            <Text style={styles.detailLabel}>Vencimento</Text>
-            <Text style={styles.detailValue}>
+          <View style={styles.financialRow}>
+            <Text style={styles.financialLabel}>Vencimento</Text>
+            <Text style={styles.financialValue}>
               {formatDate(invoice.due_date)}
             </Text>
           </View>
           {invoice.paid_at && (
-            <View style={styles.detailRow}>
-              <Text style={styles.detailLabel}>Data de pagamento</Text>
-              <Text style={styles.detailValue}>
+            <View style={styles.financialRow}>
+              <Text style={styles.financialLabel}>Data de pagamento</Text>
+              <Text style={styles.financialValue}>
                 {formatDateTime(invoice.paid_at)}
               </Text>
             </View>
           )}
           {invoice.payment_method && (
-            <View style={styles.detailRow}>
-              <Text style={styles.detailLabel}>Método de pagamento</Text>
-              <Text style={styles.detailValue}>
-                {getPaymentMethodText(invoice.payment_method)}
-              </Text>
-            </View>
-          )}
-          {invoice.subscriptions?.prices?.products?.name && (
-            <View style={styles.detailRow}>
-              <Text style={styles.detailLabel}>Plano</Text>
-              <Text style={styles.detailValue}>
-                {invoice.subscriptions.prices.products.name}
+            <View style={styles.financialRow}>
+              <Text style={styles.financialLabel}>Método de pagamento</Text>
+              <Text style={styles.financialValue}>
+                {invoice.payment_method === 'pix'
+                  ? 'PIX'
+                  : invoice.payment_method === 'manual'
+                    ? 'Manual'
+                    : 'Não informado'}
               </Text>
             </View>
           )}
         </Card>
 
-        {/* PIX Key Info */}
-        {pixKey && (
-          <Card padding="medium" style={styles.pixCard}>
-            <View style={styles.pixHeader}>
-              <Ionicons name="qr-code-outline" size={24} color="#6366F1" />
-              <Text style={styles.pixTitle}>Chave PIX</Text>
+        {/* Student Information */}
+        <TouchableOpacity
+          onPress={() => {
+            if (profileId) {
+              router.push(`/(admin)/students/${profileId}` as any);
+            }
+          }}
+          activeOpacity={profileId ? 0.7 : 1}
+          disabled={!profileId}
+        >
+          <Card padding="medium" style={styles.studentCard}>
+            <View style={styles.studentCardHeader}>
+              <Text style={styles.sectionTitle}>Aluno</Text>
+              {profileId && (
+                <Ionicons name="chevron-forward" size={20} color="#9CA3AF" />
+              )}
             </View>
-            <Text style={styles.pixKey}>{pixKey}</Text>
-            <TouchableOpacity
-              style={styles.copyPixButton}
-              onPress={handleCopyPix}
-            >
-              <Ionicons name="copy-outline" size={20} color="#6366F1" />
-              <Text style={styles.copyPixText}>Copiar chave PIX</Text>
-            </TouchableOpacity>
+            <Text style={styles.studentName}>{studentName}</Text>
+            {student?.email && (
+              <Text style={styles.studentEmail}>{student.email}</Text>
+            )}
+          </Card>
+        </TouchableOpacity>
+
+        {/* Payment Records */}
+        {isPaid && invoice.paid_at && (
+          <Card padding="medium" style={styles.paymentCard}>
+            <Text style={styles.sectionTitle}>Registro de Pagamento</Text>
+            <View style={styles.paymentRecord}>
+              <View style={styles.paymentRecordRow}>
+                <Ionicons name="checkmark-circle" size={20} color="#10B981" />
+                <View style={styles.paymentRecordInfo}>
+                  <Text style={styles.paymentRecordDate}>
+                    Pago em {formatDateTime(invoice.paid_at)}
+                  </Text>
+                  {invoice.payment_method && (
+                    <Text style={styles.paymentRecordMethod}>
+                      Método:{' '}
+                      {invoice.payment_method === 'pix' ? 'PIX' : 'Manual'}
+                    </Text>
+                  )}
+                </View>
+              </View>
+            </View>
           </Card>
         )}
 
         {/* Actions */}
-        {!isPaid && (
-          <View style={styles.actionsContainer}>
+        <View style={styles.actionsContainer}>
+          {!isPaid && (
             <Button
               title="Marcar como paga"
               onPress={handleMarkAsPaid}
-              disabled={updatingInvoice}
+              loading={updatingInvoice}
               fullWidth
+              variant="primary"
               style={styles.actionButton}
             />
-            {!isOverdue && (
-              <Button
-                title="Marcar como vencida"
-                onPress={handleMarkAsOverdue}
-                disabled={updatingInvoice}
-                variant="secondary"
-                fullWidth
-                style={styles.actionButton}
-              />
-            )}
-          </View>
-        )}
+          )}
+          <Button
+            title="Adicionar nota interna"
+            onPress={() => setShowNoteModal(true)}
+            fullWidth
+            variant="secondary"
+            style={styles.actionButton}
+          />
+        </View>
       </ScrollView>
+
+      {/* Note Modal */}
+      <Modal
+        visible={showNoteModal}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setShowNoteModal(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Nota Interna</Text>
+              <TouchableOpacity
+                onPress={() => {
+                  setShowNoteModal(false);
+                  setInternalNote('');
+                }}
+              >
+                <Ionicons name="close" size={24} color="#111827" />
+              </TouchableOpacity>
+            </View>
+            <Input
+              value={internalNote}
+              onChangeText={setInternalNote}
+              placeholder="Adicione uma nota interna sobre esta fatura..."
+              multiline
+              numberOfLines={6}
+              style={styles.noteInput}
+            />
+            <View style={styles.modalActions}>
+              <Button
+                title="Cancelar"
+                onPress={() => {
+                  setShowNoteModal(false);
+                  setInternalNote('');
+                }}
+                variant="secondary"
+                style={styles.modalButton}
+              />
+              <Button
+                title="Salvar"
+                onPress={handleSaveNote}
+                loading={savingNote}
+                variant="primary"
+                style={styles.modalButton}
+              />
+            </View>
+          </View>
+        </View>
+      </Modal>
     </Screen>
   );
 }
@@ -364,122 +386,160 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#F9FAFB',
   },
+  scrollView: {
+    flex: 1,
+  },
+  scrollContent: {
+    padding: 24,
+    paddingBottom: 48,
+  },
   loadingContainer: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
     padding: 24,
   },
-  loadingText: {
-    marginTop: 16,
-    fontSize: 16,
-    color: '#6B7280',
-  },
   errorContainer: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
     padding: 24,
-    gap: 24,
+    gap: 16,
   },
   retryButton: {
     marginTop: 16,
   },
-  scrollView: {
-    flex: 1,
-  },
-  scrollContent: {
-    padding: 24,
-    gap: 24,
-  },
-  statusContainer: {
+  statusCard: {
+    marginBottom: 16,
+    backgroundColor: '#FFFFFF',
     alignItems: 'center',
-    gap: 8,
+  },
+  statusHeader: {
+    alignItems: 'center',
+    gap: 12,
+  },
+  overdueInfo: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
   },
   overdueDays: {
     fontSize: 14,
-    color: '#EF4444',
     fontWeight: '600',
+    color: '#EF4444',
   },
-  amountCard: {
-    backgroundColor: '#EEF2FF',
-    borderColor: '#C7D2FE',
-    alignItems: 'center',
+  financialCard: {
+    marginBottom: 16,
+    backgroundColor: '#FFFFFF',
   },
-  amountLabel: {
-    fontSize: 14,
-    color: '#6B7280',
-    marginBottom: 8,
-  },
-  amountValue: {
-    fontSize: 32,
-    fontWeight: '700',
-    color: '#111827',
-  },
-  detailsCard: {
-    gap: 16,
-  },
-  detailRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    paddingVertical: 8,
-    borderBottomWidth: 1,
-    borderBottomColor: '#E5E7EB',
-  },
-  detailLabel: {
-    fontSize: 14,
-    color: '#6B7280',
-    flex: 1,
-  },
-  detailValue: {
-    fontSize: 14,
-    fontWeight: '500',
-    color: '#111827',
-    flex: 1,
-    textAlign: 'right',
-  },
-  pixCard: {
-    backgroundColor: '#EEF2FF',
-    borderColor: '#C7D2FE',
-  },
-  pixHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    marginBottom: 12,
-  },
-  pixTitle: {
+  sectionTitle: {
     fontSize: 16,
     fontWeight: '600',
     color: '#111827',
+    marginBottom: 16,
   },
-  pixKey: {
+  financialRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#E5E7EB',
+  },
+  financialLabel: {
     fontSize: 14,
     color: '#6B7280',
-    marginBottom: 12,
-    fontFamily: 'monospace',
   },
-  copyPixButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingVertical: 12,
-    paddingHorizontal: 16,
+  financialValue: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#111827',
+  },
+  studentCard: {
+    marginBottom: 16,
     backgroundColor: '#FFFFFF',
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: '#C7D2FE',
   },
-  copyPixText: {
+  studentCardHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  studentName: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: '#111827',
+    marginBottom: 4,
+  },
+  studentEmail: {
+    fontSize: 14,
+    color: '#6B7280',
+  },
+  paymentCard: {
+    marginBottom: 16,
+    backgroundColor: '#FFFFFF',
+  },
+  paymentRecord: {
+    marginTop: 8,
+  },
+  paymentRecordRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 12,
+  },
+  paymentRecordInfo: {
+    flex: 1,
+  },
+  paymentRecordDate: {
     fontSize: 14,
     fontWeight: '500',
-    color: '#6366F1',
+    color: '#111827',
+    marginBottom: 4,
+  },
+  paymentRecordMethod: {
+    fontSize: 12,
+    color: '#6B7280',
   },
   actionsContainer: {
     gap: 12,
+    marginTop: 8,
   },
   actionButton: {
-    marginTop: 8,
+    marginBottom: 0,
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    justifyContent: 'flex-end',
+  },
+  modalContent: {
+    backgroundColor: '#FFFFFF',
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    padding: 24,
+    maxHeight: '80%',
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 16,
+  },
+  modalTitle: {
+    fontSize: 20,
+    fontWeight: '600',
+    color: '#111827',
+  },
+  noteInput: {
+    minHeight: 120,
+    textAlignVertical: 'top',
+    marginBottom: 16,
+  },
+  modalActions: {
+    flexDirection: 'row',
+    gap: 12,
+  },
+  modalButton: {
+    flex: 1,
   },
 });

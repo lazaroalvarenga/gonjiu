@@ -1,69 +1,183 @@
-import React from 'react';
-import { Stack, Text, Header, Avatar, Card } from '@gonjiu/ui';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
-  StyleSheet,
   View,
+  StyleSheet,
+  Text,
   ScrollView,
   TouchableOpacity,
-  RefreshControl,
+  ActivityIndicator,
 } from 'react-native';
 import { useRouter } from 'expo-router';
+import {
+  Screen,
+  Header,
+  Card,
+  LoadingBar,
+  EmptyState,
+  Avatar,
+} from '@gonjiu/ui';
 import { useAuth } from '../../hooks/useAuth';
-import { useStudents } from '../../hooks/useStudents';
-import { useAdminClasses } from '../../hooks/useAdminClasses';
-import { useAllCheckIns } from '../../hooks/useAllCheckIns';
+import { apiRequest } from '../../src/utils/apiClient';
 import { Ionicons } from '@expo/vector-icons';
-import { useState } from 'react';
+
+interface ClassOccurrence {
+  id: string;
+  class_id: string;
+  occurrence_date: string;
+  start_time: string;
+  end_time: string;
+  classes?: {
+    id: string;
+    name: string;
+  };
+}
+
+interface CheckIn {
+  id: string;
+  class_occurrence_id: string;
+  checked_in_at: string;
+}
 
 export default function ProfessorDashboardScreen() {
   const { user, avatarUrl } = useAuth();
   const router = useRouter();
-  const [refreshing, setRefreshing] = useState(false);
-  const {
-    students,
-    loading: studentsLoading,
-    refetch: refetchStudents,
-  } = useStudents('student');
-  const {
-    classes,
-    loading: classesLoading,
-    refetch: refetchClasses,
-  } = useAdminClasses(true);
-  const {
-    checkIns,
-    loading: checkInsLoading,
-    refetch: refetchCheckIns,
-  } = useAllCheckIns();
+  const [todayClasses, setTodayClasses] = useState<ClassOccurrence[]>([]);
+  const [checkIns, setCheckIns] = useState<CheckIn[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
-  const onRefresh = async () => {
-    setRefreshing(true);
-    await Promise.all([refetchStudents(), refetchClasses(), refetchCheckIns()]);
-    setRefreshing(false);
+  // Get today's date range
+  const todayRange = useMemo(() => {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const startDate = new Date(today);
+    const endDate = new Date(today);
+    endDate.setHours(23, 59, 59, 999);
+    return {
+      start: startDate.toISOString(),
+      end: endDate.toISOString(),
+    };
+  }, []);
+
+  // Fetch today's classes and check-ins
+  useEffect(() => {
+    const fetchData = async () => {
+      setLoading(true);
+      setError(null);
+
+      try {
+        // Fetch today's class occurrences
+        const classesResponse = await apiRequest<ClassOccurrence[]>(
+          `/class-occurrences?startDate=${todayRange.start}&endDate=${todayRange.end}`,
+          { method: 'GET' }
+        );
+
+        if (!classesResponse.ok) {
+          throw new Error('Erro ao buscar aulas de hoje');
+        }
+
+        const classes = classesResponse.data || [];
+        setTodayClasses(classes);
+
+        // Fetch today's check-ins
+        const checkInsResponse = await apiRequest<CheckIn[]>(
+          `/check-ins?startDate=${todayRange.start}&endDate=${todayRange.end}`,
+          { method: 'GET' }
+        );
+
+        if (checkInsResponse.ok) {
+          setCheckIns(checkInsResponse.data || []);
+        }
+      } catch (err: any) {
+        console.error('Error fetching dashboard data:', err);
+        setError(err.message || 'Erro ao carregar dados');
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchData();
+  }, [todayRange]);
+
+  // Count expected students per class
+  const getExpectedStudents = (classOccurrenceId: string): number => {
+    return checkIns.filter((ci) => ci.class_occurrence_id === classOccurrenceId)
+      .length;
   };
 
-  // Get today's check-ins
-  const todayCheckIns = checkIns.filter((ci) => {
-    const checkInDate = new Date(ci.checked_in_at);
-    const today = new Date();
-    return (
-      checkInDate.getDate() === today.getDate() &&
-      checkInDate.getMonth() === today.getMonth() &&
-      checkInDate.getFullYear() === today.getFullYear()
-    );
-  });
+  const formatTime = (timeString: string): string => {
+    const [hours, minutes] = timeString.split(':');
+    return `${hours}:${minutes}`;
+  };
 
-  // Get active classes count
-  const activeClasses = classes.filter((c) => c.active);
+  // Sort classes by start time
+  const sortedClasses = useMemo(() => {
+    return [...todayClasses].sort((a, b) => {
+      const timeA = a.start_time;
+      const timeB = b.start_time;
+      return timeA.localeCompare(timeB);
+    });
+  }, [todayClasses]);
+
+  if (loading) {
+    return (
+      <Screen style={styles.container}>
+        <Header
+          title="Hoje"
+          right={
+            <TouchableOpacity
+              onPress={() => router.push('/(professor)/profile/edit' as any)}
+              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+            >
+              <Avatar
+                src={avatarUrl || undefined}
+                name={user?.full_name || user?.email || ''}
+              />
+            </TouchableOpacity>
+          }
+        />
+        <LoadingBar visible={true} />
+        <View style={styles.loadingContainer}>
+          <ActivityIndicator size="large" color="#111827" />
+        </View>
+      </Screen>
+    );
+  }
+
+  if (error && todayClasses.length === 0) {
+    return (
+      <Screen style={styles.container}>
+        <Header
+          title="Hoje"
+          right={
+            <TouchableOpacity
+              onPress={() => router.push('/(professor)/profile/edit' as any)}
+              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+            >
+              <Avatar
+                src={avatarUrl || undefined}
+                name={user?.full_name || user?.email || ''}
+              />
+            </TouchableOpacity>
+          }
+        />
+        <View style={styles.errorContainer}>
+          <EmptyState
+            icon={
+              <Ionicons name="alert-circle-outline" size={48} color="#9CA3AF" />
+            }
+            title="Erro ao carregar aulas"
+            description={error}
+          />
+        </View>
+      </Screen>
+    );
+  }
 
   return (
-    <ScrollView
-      style={{ flex: 1 }}
-      refreshControl={
-        <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
-      }
-    >
+    <Screen style={styles.container}>
       <Header
-        title="Dashboard"
+        title="Hoje"
         right={
           <TouchableOpacity
             onPress={() => router.push('/(professor)/profile/edit' as any)}
@@ -76,170 +190,236 @@ export default function ProfessorDashboardScreen() {
           </TouchableOpacity>
         }
       />
-      <Stack gap={24} style={styles.content}>
-        <View style={styles.header}>
-          <Text variant="heading">
-            Olá, {user?.full_name?.split(' ')[0] || 'Professor'}! 👋
+
+      <ScrollView contentContainerStyle={styles.scrollContent}>
+        {/* Today's Date */}
+        <View style={styles.dateSection}>
+          <Text style={styles.dateText}>
+            {new Date().toLocaleDateString('pt-BR', {
+              weekday: 'long',
+              day: 'numeric',
+              month: 'long',
+              year: 'numeric',
+            })}
           </Text>
-          <Text style={styles.subtitle}>Gerencie suas aulas e alunos</Text>
         </View>
 
-        {/* Quick Actions */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Ações rápidas</Text>
-          <View style={styles.quickActions}>
-            <TouchableOpacity
-              style={styles.quickActionCard}
-              onPress={() => router.push('/(professor)/students' as any)}
-            >
-              <Ionicons name="people" size={32} color="#6366F1" />
-              <Text style={styles.quickActionText}>Alunos</Text>
-              {!studentsLoading && (
-                <Text style={styles.quickActionCount}>{students.length}</Text>
-              )}
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={styles.quickActionCard}
-              onPress={() => router.push('/(professor)/classes' as any)}
-            >
-              <Ionicons name="calendar" size={32} color="#10B981" />
-              <Text style={styles.quickActionText}>Aulas</Text>
-              {!classesLoading && (
-                <Text style={styles.quickActionCount}>
-                  {activeClasses.length}
-                </Text>
-              )}
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={styles.quickActionCard}
-              onPress={() => router.push('/(professor)/check-ins' as any)}
-            >
-              <Ionicons name="checkmark-circle" size={32} color="#F59E0B" />
-              <Text style={styles.quickActionText}>Check-ins</Text>
-              {!checkInsLoading && (
-                <Text style={styles.quickActionCount}>
-                  {todayCheckIns.length}
-                </Text>
-              )}
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={styles.quickActionCard}
-              onPress={() => router.push('/(professor)/reports' as any)}
-            >
-              <Ionicons name="bar-chart" size={32} color="#8B5CF6" />
-              <Text style={styles.quickActionText}>Relatórios</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-
-        {/* Statistics */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Estatísticas</Text>
-          <View style={styles.statsGrid}>
-            <Card style={styles.statCard}>
-              <View style={styles.statContent}>
-                <Ionicons name="people-outline" size={24} color="#6366F1" />
-                <View style={styles.statText}>
-                  <Text style={styles.statValue}>
-                    {studentsLoading ? '...' : students.length}
-                  </Text>
-                  <Text style={styles.statLabel}>Alunos cadastrados</Text>
-                </View>
-              </View>
-            </Card>
-
-            <Card style={styles.statCard}>
-              <View style={styles.statContent}>
-                <Ionicons name="calendar-outline" size={24} color="#10B981" />
-                <View style={styles.statText}>
-                  <Text style={styles.statValue}>
-                    {classesLoading ? '...' : activeClasses.length}
-                  </Text>
-                  <Text style={styles.statLabel}>Aulas ativas</Text>
-                </View>
-              </View>
-            </Card>
-
-            <Card style={styles.statCard}>
-              <View style={styles.statContent}>
-                <Ionicons
-                  name="checkmark-circle-outline"
-                  size={24}
-                  color="#F59E0B"
-                />
-                <View style={styles.statText}>
-                  <Text style={styles.statValue}>
-                    {checkInsLoading ? '...' : todayCheckIns.length}
-                  </Text>
-                  <Text style={styles.statLabel}>Check-ins hoje</Text>
-                </View>
-              </View>
-            </Card>
-          </View>
-        </View>
-
-        {/* Recent Students */}
-        {!studentsLoading && students.length > 0 && (
-          <View style={styles.section}>
-            <View style={styles.sectionHeader}>
-              <Text style={styles.sectionTitle}>Últimos alunos</Text>
+        {/* Today's Classes */}
+        {sortedClasses.length === 0 ? (
+          <Card padding="large" style={styles.emptyCard}>
+            <EmptyState
+              icon={
+                <Ionicons name="calendar-outline" size={48} color="#9CA3AF" />
+              }
+              title="Nenhuma aula hoje"
+              description="Não há aulas agendadas para hoje."
+            />
+            <View style={styles.emptyActions}>
               <TouchableOpacity
-                onPress={() => router.push('/(professor)/students' as any)}
+                style={styles.emptyActionButton}
+                onPress={() => router.push('/(professor)/classes/today' as any)}
               >
-                <Text style={styles.seeAllText}>Ver todos</Text>
+                <Text style={styles.emptyActionText}>Ver todas as aulas</Text>
               </TouchableOpacity>
             </View>
-            {students.slice(0, 5).map((student) => (
+          </Card>
+        ) : (
+          <View style={styles.classesContainer}>
+            <View style={styles.sectionHeader}>
+              <Text style={styles.sectionTitle}>Aulas de hoje</Text>
               <TouchableOpacity
-                key={student.id}
-                onPress={() =>
-                  router.push(`/(professor)/students/${student.id}` as any)
-                }
+                onPress={() => router.push('/(professor)/classes/today' as any)}
               >
-                <Card style={styles.studentCard}>
-                  <View style={styles.studentInfo}>
-                    <Avatar
-                      src={student.avatar_url || undefined}
-                      name={student.full_name}
-                      size="large"
-                    />
-                    <View style={styles.studentDetails}>
-                      <Text style={styles.studentName}>
-                        {student.full_name}
-                      </Text>
-                      {student.email && (
-                        <Text style={styles.studentEmail}>{student.email}</Text>
-                      )}
-                    </View>
-                  </View>
-                  <Ionicons name="chevron-forward" size={20} color="#9CA3AF" />
-                </Card>
+                <Text style={styles.seeAllText}>Ver todas</Text>
               </TouchableOpacity>
-            ))}
+            </View>
+            <View style={styles.classesList}>
+              {sortedClasses.map((classOccurrence) => {
+                const expectedStudents = getExpectedStudents(
+                  classOccurrence.id
+                );
+                const className = classOccurrence.classes?.name || 'Aula';
+
+                return (
+                  <TouchableOpacity
+                    key={classOccurrence.id}
+                    style={styles.classCard}
+                    onPress={() =>
+                      router.push(
+                        `/(professor)/classes/${classOccurrence.id}` as any
+                      )
+                    }
+                    activeOpacity={0.7}
+                  >
+                    <Card padding="medium" style={styles.classCardContent}>
+                      <View style={styles.classHeader}>
+                        <View style={styles.classInfo}>
+                          <Text style={styles.className}>{className}</Text>
+                          <View style={styles.classTime}>
+                            <Ionicons
+                              name="time-outline"
+                              size={16}
+                              color="#6B7280"
+                            />
+                            <Text style={styles.classTimeText}>
+                              {formatTime(classOccurrence.start_time)} -{' '}
+                              {formatTime(classOccurrence.end_time)}
+                            </Text>
+                          </View>
+                        </View>
+                        <View style={styles.studentsBadge}>
+                          <Ionicons
+                            name="people-outline"
+                            size={20}
+                            color="#6366F1"
+                          />
+                          <Text style={styles.studentsCount}>
+                            {expectedStudents}
+                          </Text>
+                        </View>
+                      </View>
+                      <View style={styles.classFooter}>
+                        <Text style={styles.expectedText}>
+                          {expectedStudents === 0
+                            ? 'Nenhum aluno confirmado'
+                            : expectedStudents === 1
+                              ? '1 aluno confirmado'
+                              : `${expectedStudents} alunos confirmados`}
+                        </Text>
+                        <Ionicons
+                          name="chevron-forward"
+                          size={20}
+                          color="#9CA3AF"
+                        />
+                      </View>
+                    </Card>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
           </View>
         )}
-      </Stack>
-    </ScrollView>
+      </ScrollView>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  content: {
+  container: {
+    flex: 1,
+    backgroundColor: '#F9FAFB',
+  },
+  scrollContent: {
+    padding: 24,
+    paddingBottom: 48,
+  },
+  loadingContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
     padding: 24,
   },
-  header: {
+  errorContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 24,
+  },
+  dateSection: {
+    marginBottom: 24,
+  },
+  dateText: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: '#111827',
+    textTransform: 'capitalize',
+  },
+  classesContainer: {
+    gap: 16,
+  },
+  sectionTitle: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: '#111827',
     marginBottom: 8,
   },
-  subtitle: {
-    fontSize: 16,
+  classesList: {
+    gap: 12,
+  },
+  classCard: {
+    marginBottom: 4,
+  },
+  classCardContent: {
+    backgroundColor: '#FFFFFF',
+  },
+  classHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    marginBottom: 12,
+  },
+  classInfo: {
+    flex: 1,
+  },
+  className: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: '#111827',
+    marginBottom: 8,
+  },
+  classTime: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  classTimeText: {
+    fontSize: 14,
     color: '#6B7280',
-    marginTop: 4,
   },
-  section: {
-    marginBottom: 8,
+  studentsBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: '#EEF2FF',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 12,
+  },
+  studentsCount: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#6366F1',
+  },
+  classFooter: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: '#E5E7EB',
+  },
+  expectedText: {
+    fontSize: 14,
+    color: '#6B7280',
+  },
+  emptyCard: {
+    backgroundColor: '#FFFFFF',
+  },
+  emptyActions: {
+    marginTop: 24,
+    gap: 12,
+  },
+  emptyActionButton: {
+    paddingVertical: 12,
+    paddingHorizontal: 24,
+    backgroundColor: '#6366F1',
+    borderRadius: 8,
+    alignItems: 'center',
+  },
+  emptyActionText: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#FFFFFF',
   },
   sectionHeader: {
     flexDirection: 'row',
@@ -247,89 +427,27 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: 16,
   },
-  sectionTitle: {
-    fontSize: 18,
-    fontWeight: '600',
-    color: '#111827',
-    marginBottom: 16,
+  seeAllText: {
+    fontSize: 14,
+    fontWeight: '500',
+    color: '#6366F1',
   },
   quickActions: {
-    flexDirection: 'row',
+    marginTop: 24,
     gap: 12,
   },
   quickActionCard: {
-    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 16,
     backgroundColor: '#FFFFFF',
     borderRadius: 12,
-    padding: 16,
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#E5E7EB',
+    gap: 12,
   },
   quickActionText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#111827',
-    marginTop: 8,
-  },
-  quickActionCount: {
-    fontSize: 12,
-    color: '#6B7280',
-    marginTop: 4,
-  },
-  statsGrid: {
-    gap: 12,
-  },
-  statCard: {
-    padding: 16,
-  },
-  statContent: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  statText: {
     flex: 1,
-  },
-  statValue: {
-    fontSize: 24,
-    fontWeight: '700',
-    color: '#111827',
-  },
-  statLabel: {
-    fontSize: 14,
-    color: '#6B7280',
-    marginTop: 4,
-  },
-  studentCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    padding: 16,
-    marginBottom: 8,
-  },
-  studentInfo: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    flex: 1,
-  },
-  studentDetails: {
-    flex: 1,
-  },
-  studentName: {
     fontSize: 16,
-    fontWeight: '600',
+    fontWeight: '500',
     color: '#111827',
-  },
-  studentEmail: {
-    fontSize: 14,
-    color: '#6B7280',
-    marginTop: 2,
-  },
-  seeAllText: {
-    fontSize: 14,
-    color: '#6366F1',
-    fontWeight: '600',
   },
 });

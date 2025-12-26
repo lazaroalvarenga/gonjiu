@@ -11,6 +11,8 @@ export default function GuardianLayout() {
       <Stack.Screen name="classes/[id]" />
       <Stack.Screen name="progress" />
       <Stack.Screen name="check-ins" />
+      <Stack.Screen name="profile" />
+      <Stack.Screen name="support" />
     </Stack>
   );
 }

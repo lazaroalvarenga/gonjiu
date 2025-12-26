@@ -8,7 +8,7 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
-import { Screen, Avatar, Header, LoadingBar, Card } from '@gonjiu/ui';
+import { Screen, Avatar, Header, LoadingBar, Card, Button } from '@gonjiu/ui';
 import { useAuth } from '../../../hooks/useAuth';
 import { useStudent } from '../../../hooks/useStudent';
 import { Ionicons } from '@expo/vector-icons';
@@ -122,6 +122,34 @@ export default function ProfessorStudentDetailsScreen() {
           )}
         </Card>
 
+        {/* Actions */}
+        <Card padding="medium" style={styles.actionsCard}>
+          <View style={styles.actionsRow}>
+            <Button
+              title="Ver Progresso"
+              onPress={() =>
+                router.push(`/(professor)/students/${id}/progress` as any)
+              }
+              fullWidth
+              variant="primary"
+              icon={
+                <Ionicons name="trophy-outline" size={20} color="#FFFFFF" />
+              }
+              style={styles.actionButton}
+            />
+            <Button
+              title="Ver Histórico"
+              onPress={() =>
+                router.push(`/(professor)/students/${id}/history` as any)
+              }
+              fullWidth
+              variant="secondary"
+              icon={<Ionicons name="time-outline" size={20} color="#6366F1" />}
+              style={styles.actionButton}
+            />
+          </View>
+        </Card>
+
         {/* Note: Professor não pode editar alunos */}
         <View style={styles.noteContainer}>
           <Ionicons
@@ -192,6 +220,15 @@ const styles = StyleSheet.create({
   },
   infoCard: {
     gap: 20,
+  },
+  actionsCard: {
+    marginTop: 8,
+  },
+  actionsRow: {
+    gap: 12,
+  },
+  actionButton: {
+    marginBottom: 0,
   },
   infoSection: {
     gap: 8,
