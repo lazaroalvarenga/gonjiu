@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 // Enums
-export const RoleSchema = z.enum(['student', 'guardian', 'admin']);
+export const RoleSchema = z.enum(['student', 'guardian', 'admin', 'professor']);
 export type Role = z.infer<typeof RoleSchema>;
 
 export const SubscriptionStatusSchema = z.enum([
@@ -55,6 +55,9 @@ export const ProfileSchema = z.object({
   phone: z.string().nullable(),
   birth_date: z.string().date().nullable(),
   avatar_url: z.string().url().nullable(),
+  emergency_contact_name: z.string().nullable(),
+  emergency_contact_phone: z.string().nullable(),
+  medical_notes: z.string().nullable(),
   created_at: z.string(),
   updated_at: z.string(),
 });
@@ -74,13 +77,39 @@ export const CreateProfileSchema = z.object({
 
 export type CreateProfile = z.infer<typeof CreateProfileSchema>;
 
-export const UpdateProfileSchema = z.object({
-  full_name: z.string().min(1).optional(),
-  email: z.string().email().optional(),
-  phone: z.string().nullable().optional(),
-  birth_date: z.string().date().nullable().optional(),
-  avatar_url: z.string().url().nullable().optional(),
-});
+export const UpdateProfileSchema = z
+  .object({
+    full_name: z.string().min(1).optional(),
+    email: z.string().email().optional(),
+    phone: z.string().nullable().optional(),
+    birth_date: z.string().date().nullable().optional(),
+    avatar_url: z.string().url().nullable().optional(),
+    emergency_contact_name: z.string().nullable().optional(),
+    emergency_contact_phone: z.string().nullable().optional(),
+    medical_notes: z.string().nullable().optional(),
+  })
+  .refine(
+    (data) => {
+      const hasName =
+        data.emergency_contact_name !== undefined &&
+        data.emergency_contact_name !== null &&
+        data.emergency_contact_name.trim() !== '';
+      const hasPhone =
+        data.emergency_contact_phone !== undefined &&
+        data.emergency_contact_phone !== null &&
+        data.emergency_contact_phone.trim() !== '';
+
+      // Se um campo está preenchido, o outro também deve estar
+      if (hasName && !hasPhone) return false;
+      if (hasPhone && !hasName) return false;
+      return true;
+    },
+    {
+      message:
+        'Nome e telefone do contato de emergência devem ser informados juntos',
+      path: ['emergency_contact_phone'], // Erro aparece no campo de telefone
+    }
+  );
 
 export type UpdateProfile = z.infer<typeof UpdateProfileSchema>;
 

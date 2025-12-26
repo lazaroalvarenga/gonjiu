@@ -259,7 +259,7 @@ export default function EditSubscriptionScreen() {
             <Button
               title="Cancelar assinatura"
               onPress={handleCancelSubscription}
-              disabled={loading}
+              loading={loading}
               variant="secondary"
               fullWidth
               style={styles.actionButton}
@@ -269,7 +269,7 @@ export default function EditSubscriptionScreen() {
             <Button
               title="Reativar assinatura"
               onPress={handleReactivateSubscription}
-              disabled={loading}
+              loading={loading}
               fullWidth
               style={styles.actionButton}
             />

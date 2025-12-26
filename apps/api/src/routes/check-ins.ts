@@ -13,12 +13,12 @@ const router: Router = Router();
 router.get(
   '/validate/:classOccurrenceId',
   authenticate,
-  requireRole('student', 'admin'),
+  requireRole('student', 'admin', 'professor'),
   async (req: AuthenticatedRequest, res: Response): Promise<void> => {
     try {
       const { classOccurrenceId } = req.params;
       const profileId =
-        req.user!.role === 'admin'
+        req.user!.role === 'admin' || req.user!.role === 'professor'
           ? (req.query.profileId as string)
           : req.user!.id;
 
@@ -103,12 +103,14 @@ router.get(
 router.post(
   '/',
   authenticate,
-  requireRole('student', 'admin'),
+  requireRole('student', 'admin', 'professor'),
   async (req: AuthenticatedRequest, res: Response): Promise<void> => {
     try {
       const payload = CreateCheckInSchema.parse(req.body);
       const profileId =
-        req.user!.role === 'admin' ? payload.profile_id : req.user!.id;
+        req.user!.role === 'admin' || req.user!.role === 'professor'
+          ? payload.profile_id
+          : req.user!.id;
 
       // Validate check-in permission
       const supabaseUrl = process.env.SUPABASE_URL;
@@ -196,7 +198,8 @@ router.get(
   authenticate,
   async (req: AuthenticatedRequest, res: Response): Promise<void> => {
     try {
-      const profileId = (req.query.profileId as string) || req.user!.id;
+      const profileId = req.query.profileId as string | undefined;
+      const all = req.query.all === 'true';
       const supabaseUrl = process.env.SUPABASE_URL;
       const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
@@ -207,12 +210,28 @@ router.get(
 
       const supabase = createServerClient(supabaseUrl, supabaseKey);
 
-      const { data: checkIns, error } = await supabase
+      // Admin and professor can see all check-ins in their company
+      // Students and guardians can only see their own (or their students')
+      const isAdminOrProfessor =
+        req.user!.role === 'admin' || req.user!.role === 'professor';
+      const targetProfileId =
+        profileId || (isAdminOrProfessor && all ? undefined : req.user!.id);
+
+      let query = supabase
         .from('check_ins')
-        .select('*, class_occurrences(*, classes(*))')
-        .eq('profile_id', profileId)
+        .select(
+          '*, class_occurrences(*, classes(*)), profiles(id, full_name, email, avatar_url)'
+        )
         .order('checked_in_at', { ascending: false })
-        .limit(100);
+        .limit(500); // Increased limit for admin/professor view
+
+      // If not admin/professor requesting all, filter by profileId
+      if (targetProfileId) {
+        query = query.eq('profile_id', targetProfileId);
+      }
+      // If admin/professor and all=true, RLS will filter by company automatically
+
+      const { data: checkIns, error } = await query;
 
       if (error) {
         console.error('Get check-ins error:', error);
@@ -220,7 +239,7 @@ router.get(
         return;
       }
 
-      res.json(checkIns);
+      res.json(checkIns || []);
     } catch (error) {
       console.error('Get check-ins error:', error);
       res.status(500).json({ error: 'Failed to get check-ins' });

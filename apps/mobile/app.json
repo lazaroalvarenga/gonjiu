@@ -1,7 +1,7 @@
 {
   "expo": {
-    "name": "Gonjiu Mobile",
-    "slug": "gonjiu-mobile",
+    "name": "Gonjiu",
+    "slug": "gonjiu-app",
     "version": "1.0.0",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
@@ -9,13 +9,16 @@
       "resizeMode": "contain",
       "backgroundColor": "#6366f1"
     },
-    "assetBundlePatterns": ["**/*"],
+    "assetBundlePatterns": [
+      "**/*"
+    ],
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.gonjiu.mobile"
+      "bundleIdentifier": "com.gonjiu.app"
     },
     "android": {
-      "package": "com.gonjiu.mobile"
+      "package": "com.gonjiu.app",
+      "googleServicesFile": "./google-services.json"
     },
     "web": {
       "bundler": "metro"
@@ -27,13 +30,21 @@
         {
           "icon": "./assets/icon.png",
           "color": "#6366f1",
-          "sounds": ["default"]
+          "sounds": [
+            "default"
+          ]
         }
       ]
     ],
     "scheme": "gonjiu",
     "experiments": {
       "typedRoutes": true
+    },
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "bb4dff0c-f219-466c-b2b4-6527e2d23639"
+      }
     }
   }
 }

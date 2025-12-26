@@ -4,6 +4,7 @@ import {
   Text,
   StyleSheet,
   TouchableOpacityProps,
+  ActivityIndicator,
 } from 'react-native';
 
 interface ButtonProps extends TouchableOpacityProps {
@@ -12,6 +13,7 @@ interface ButtonProps extends TouchableOpacityProps {
   size?: 'large' | 'medium';
   fullWidth?: boolean;
   icon?: React.ReactNode;
+  loading?: boolean;
 }
 
 export function Button({
@@ -22,8 +24,11 @@ export function Button({
   style,
   disabled,
   icon,
+  loading = false,
   ...props
 }: ButtonProps) {
+  const isDisabled = disabled || loading;
+
   return (
     <TouchableOpacity
       style={[
@@ -31,13 +36,26 @@ export function Button({
         styles[size],
         fullWidth && styles.fullWidth,
         styles[variant],
+        isDisabled && styles.disabled,
         style,
       ]}
-      disabled={disabled}
+      disabled={isDisabled}
       {...props}
     >
-      {icon}
-      <Text style={[styles.text, styles[`${variant}Text`]]}>{title}</Text>
+      {loading ? (
+        <>
+          <ActivityIndicator
+            size="small"
+            color={variant === 'primary' ? '#FFFFFF' : '#000000'}
+          />
+          <Text style={[styles.text, styles[`${variant}Text`]]}>{title}</Text>
+        </>
+      ) : (
+        <>
+          {icon}
+          <Text style={[styles.text, styles[`${variant}Text`]]}>{title}</Text>
+        </>
+      )}
     </TouchableOpacity>
   );
 }

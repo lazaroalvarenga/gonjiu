@@ -194,7 +194,7 @@ router.get(
 router.post(
   '/promote',
   authenticate,
-  requireRole('admin'),
+  requireRole('admin', 'professor'),
   async (req: AuthenticatedRequest, res: Response): Promise<void> => {
     try {
       const payload = PromoteStudentSchema.parse(req.body);

@@ -8,14 +8,7 @@ import {
   ScrollView,
 } from 'react-native';
 import { useRouter } from 'expo-router';
-import {
-  Screen,
-  Button,
-  Input,
-  IconGoogle,
-  IconApple,
-  LoadingBar,
-} from '@gonjiu/ui';
+import { Screen, Button, Input } from '@gonjiu/ui';
 
 // API URL configuration
 const API_URL = process.env.EXPO_PUBLIC_API_URL || 'http://localhost:3001';
@@ -94,7 +87,6 @@ export default function LoginScreen() {
 
   return (
     <Screen style={styles.container}>
-      <LoadingBar visible={loading} />
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         style={styles.keyboardView}
@@ -129,43 +121,10 @@ export default function LoginScreen() {
               <Button
                 title="Continuar"
                 onPress={handleContinue}
-                disabled={loading || !email.trim()}
+                loading={loading}
+                disabled={!email.trim()}
                 fullWidth
               />
-            </View>
-
-            {/* Divider */}
-            <View style={styles.divider}>
-              <View style={styles.dividerLine} />
-              <Text style={styles.dividerText}>ou</Text>
-              <View style={styles.dividerLine} />
-            </View>
-
-            {/* Social Login Buttons */}
-            <View style={styles.socialContainer}>
-              <Button
-                title="Continuar com o Google"
-                icon={<IconGoogle />}
-                variant="secondary"
-                onPress={() => {
-                  // TODO: Implement Google Sign-In
-                  console.log('Google Sign-In');
-                }}
-                fullWidth
-              />
-              {/* Apple Sign-In only available on iOS */}
-              {Platform.OS === 'ios' && (
-                <Button
-                  title="Continuar com a Apple"
-                  icon={<IconApple />}
-                  variant="secondary"
-                  onPress={() => {
-                    // TODO: Implement Apple Sign-In
-                    console.log('Apple Sign-In');
-                  }}
-                  fullWidth
-                />
-              )}
             </View>
 
             {/* Terms */}
@@ -225,25 +184,6 @@ const styles = StyleSheet.create({
   },
   buttonContainer: {
     marginBottom: 16,
-  },
-  divider: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 12,
-  },
-  dividerLine: {
-    flex: 1,
-    height: 1,
-    backgroundColor: '#BBBBBB',
-  },
-  dividerText: {
-    marginHorizontal: 16,
-    fontSize: 14,
-    color: '#000000',
-  },
-  socialContainer: {
-    marginBottom: 16,
-    gap: 8,
   },
   termsText: {
     fontSize: 12,

@@ -8,11 +8,11 @@ import {
 
 const router: Router = Router();
 
-// Get dashboard metrics (admin only)
+// Get dashboard metrics (admin and professor - professor gets non-financial metrics)
 router.get(
   '/dashboard',
   authenticate,
-  requireRole('admin'),
+  requireRole('admin', 'professor'),
   async (req: AuthenticatedRequest, res: Response): Promise<void> => {
     try {
       const supabaseUrl = process.env.SUPABASE_URL;
@@ -149,6 +149,17 @@ router.get(
           ? (uniqueStudentsWithCheckIns / totalStudents) * 100
           : 0;
 
+      // For professors, exclude financial data
+      if (req.user!.role === 'professor') {
+        res.json({
+          totalStudents,
+          activeSubscriptions: activeSubscriptions.length,
+          averageAttendance: Math.round(averageAttendance * 100) / 100,
+        });
+        return;
+      }
+
+      // For admin, return all metrics
       res.json({
         totalStudents,
         totalSubscriptions,
@@ -296,11 +307,11 @@ router.get(
   }
 );
 
-// Get attendance reports
+// Get attendance reports (admin and professor)
 router.get(
   '/attendance',
   authenticate,
-  requireRole('admin'),
+  requireRole('admin', 'professor'),
   async (req: AuthenticatedRequest, res: Response): Promise<void> => {
     try {
       const supabaseUrl = process.env.SUPABASE_URL;
@@ -405,6 +416,261 @@ router.get(
     } catch (error) {
       console.error('Get attendance reports error:', error);
       res.status(500).json({ error: 'Failed to get attendance reports' });
+    }
+  }
+);
+
+// Get students with overdue invoices (inadimplentes)
+router.get(
+  '/overdue-students',
+  authenticate,
+  requireRole('admin'),
+  async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+    try {
+      const supabaseUrl = process.env.SUPABASE_URL;
+      const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+
+      if (!supabaseUrl || !supabaseKey) {
+        res.status(500).json({ error: 'Server configuration error' });
+        return;
+      }
+
+      const supabase = createServerClient(supabaseUrl, supabaseKey);
+      const adminId = req.user!.id;
+
+      // Get admin's company
+      const { data: adminProfile } = await supabase
+        .from('profiles')
+        .select('company_id')
+        .eq('id', adminId)
+        .single();
+
+      if (!adminProfile?.company_id) {
+        res.status(404).json({ error: 'Company not found' });
+        return;
+      }
+
+      const companyId = adminProfile.company_id;
+
+      // Get all students in the company
+      const { data: students } = await supabase
+        .from('profiles')
+        .select('id, full_name, email, avatar_url')
+        .eq('company_id', companyId)
+        .eq('role', 'student');
+
+      const studentIds = students?.map((s) => s.id) || [];
+
+      if (studentIds.length === 0) {
+        res.json([]);
+        return;
+      }
+
+      // Get subscriptions for these students
+      const { data: subscriptions } = await supabase
+        .from('subscriptions')
+        .select('id, profile_id')
+        .in('profile_id', studentIds);
+
+      const subscriptionIds = subscriptions?.map((s) => s.id) || [];
+
+      if (subscriptionIds.length === 0) {
+        res.json([]);
+        return;
+      }
+
+      // Get overdue invoices
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+
+      const { data: overdueInvoices } = await supabase
+        .from('invoices')
+        .select('id, subscription_id, amount, due_date')
+        .in('subscription_id', subscriptionIds)
+        .eq('status', 'overdue')
+        .lte('due_date', today.toISOString());
+
+      // Group by student (profile_id)
+      const studentsWithOverdue = new Map<
+        string,
+        {
+          id: string;
+          full_name: string;
+          email: string;
+          avatar_url: string | null;
+          overdueCount: number;
+          totalAmount: number;
+        }
+      >();
+
+      subscriptions?.forEach((sub) => {
+        const student = students?.find((s) => s.id === sub.profile_id);
+        if (student) {
+          studentsWithOverdue.set(sub.profile_id, {
+            id: student.id,
+            full_name: student.full_name,
+            email: student.email || '',
+            avatar_url: student.avatar_url,
+            overdueCount: 0,
+            totalAmount: 0,
+          });
+        }
+      });
+
+      overdueInvoices?.forEach((invoice) => {
+        const subscription = subscriptions?.find(
+          (s) => s.id === invoice.subscription_id
+        );
+        if (subscription) {
+          const student = studentsWithOverdue.get(subscription.profile_id);
+          if (student) {
+            student.overdueCount++;
+            student.totalAmount += invoice.amount || 0;
+          }
+        }
+      });
+
+      // Convert to array and convert amounts from cents to reais
+      const result = Array.from(studentsWithOverdue.values())
+        .filter((s) => s.overdueCount > 0)
+        .map((s) => ({
+          ...s,
+          totalAmount: s.totalAmount / 100, // Convert from cents to reais
+        }))
+        .sort((a, b) => b.totalAmount - a.totalAmount);
+
+      res.json(result);
+    } catch (error) {
+      console.error('Get overdue students error:', error);
+      res.status(500).json({ error: 'Failed to get overdue students' });
+    }
+  }
+);
+
+// Get students absent for more than 14 days (ausentes)
+router.get(
+  '/absent-students',
+  authenticate,
+  requireRole('admin'),
+  async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+    try {
+      const supabaseUrl = process.env.SUPABASE_URL;
+      const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+
+      if (!supabaseUrl || !supabaseKey) {
+        res.status(500).json({ error: 'Server configuration error' });
+        return;
+      }
+
+      const supabase = createServerClient(supabaseUrl, supabaseKey);
+      const adminId = req.user!.id;
+
+      // Get admin's company
+      const { data: adminProfile } = await supabase
+        .from('profiles')
+        .select('company_id')
+        .eq('id', adminId)
+        .single();
+
+      if (!adminProfile?.company_id) {
+        res.status(404).json({ error: 'Company not found' });
+        return;
+      }
+
+      const companyId = adminProfile.company_id;
+
+      // Get all students in the company with active subscriptions
+      const { data: students } = await supabase
+        .from('profiles')
+        .select('id, full_name, email, avatar_url')
+        .eq('company_id', companyId)
+        .eq('role', 'student');
+
+      const studentIds = students?.map((s) => s.id) || [];
+
+      if (studentIds.length === 0) {
+        res.json([]);
+        return;
+      }
+
+      // Get active subscriptions
+      const { data: activeSubscriptions } = await supabase
+        .from('subscriptions')
+        .select('profile_id')
+        .in('profile_id', studentIds)
+        .eq('status', 'active');
+
+      const activeStudentIds = new Set(
+        activeSubscriptions?.map((s) => s.profile_id) || []
+      );
+
+      // Calculate 14 days ago
+      const fourteenDaysAgo = new Date();
+      fourteenDaysAgo.setDate(fourteenDaysAgo.getDate() - 14);
+      fourteenDaysAgo.setHours(0, 0, 0, 0);
+
+      // Get last check-in for each student
+      const { data: lastCheckIns } = await supabase
+        .from('check_ins')
+        .select('profile_id, created_at')
+        .in('profile_id', studentIds)
+        .order('created_at', { ascending: false });
+
+      // Group by student and get most recent check-in
+      const lastCheckInByStudent = new Map<string, Date>();
+      lastCheckIns?.forEach((checkIn) => {
+        const existing = lastCheckInByStudent.get(checkIn.profile_id);
+        const checkInDate = new Date(checkIn.created_at);
+        if (!existing || checkInDate > existing) {
+          lastCheckInByStudent.set(checkIn.profile_id, checkInDate);
+        }
+      });
+
+      // Find students absent for more than 14 days
+      const absentStudents =
+        students
+          ?.filter((student) => {
+            // Only include students with active subscriptions
+            if (!activeStudentIds.has(student.id)) {
+              return false;
+            }
+
+            const lastCheckIn = lastCheckInByStudent.get(student.id);
+            if (!lastCheckIn) {
+              // Never checked in - consider absent
+              return true;
+            }
+
+            // Check if last check-in was more than 14 days ago
+            return lastCheckIn < fourteenDaysAgo;
+          })
+          .map((student) => {
+            const lastCheckIn = lastCheckInByStudent.get(student.id);
+            const daysSinceLastCheckIn = lastCheckIn
+              ? Math.floor(
+                  (new Date().getTime() - lastCheckIn.getTime()) /
+                    (1000 * 60 * 60 * 24)
+                )
+              : null;
+
+            return {
+              id: student.id,
+              full_name: student.full_name,
+              email: student.email || '',
+              avatar_url: student.avatar_url,
+              daysSinceLastCheckIn,
+            };
+          })
+          .sort((a, b) => {
+            const daysA = a.daysSinceLastCheckIn ?? Infinity;
+            const daysB = b.daysSinceLastCheckIn ?? Infinity;
+            return daysB - daysA; // Most absent first
+          }) || [];
+
+      res.json(absentStudents);
+    } catch (error) {
+      console.error('Get absent students error:', error);
+      res.status(500).json({ error: 'Failed to get absent students' });
     }
   }
 );

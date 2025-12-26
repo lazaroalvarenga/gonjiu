@@ -28,6 +28,9 @@ export default function EditProfileScreen() {
   const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('');
   const [birthDate, setBirthDate] = useState('');
+  const [emergencyContactName, setEmergencyContactName] = useState('');
+  const [emergencyContactPhone, setEmergencyContactPhone] = useState('');
+  const [medicalNotes, setMedicalNotes] = useState('');
 
   // Initialize form with user data
   useEffect(() => {
@@ -35,6 +38,9 @@ export default function EditProfileScreen() {
       setFullName(user.full_name || '');
       setPhone(user.phone || '');
       setBirthDate(user.birth_date || '');
+      setEmergencyContactName(user.emergency_contact_name || '');
+      setEmergencyContactPhone(user.emergency_contact_phone || '');
+      setMedicalNotes(user.medical_notes || '');
     }
   }, [user]);
 
@@ -42,6 +48,26 @@ export default function EditProfileScreen() {
     // Validation
     if (!fullName.trim()) {
       Alert.alert('Erro', 'O nome é obrigatório');
+      return;
+    }
+
+    // Validate emergency contact fields
+    const hasEmergencyName = emergencyContactName.trim() !== '';
+    const hasEmergencyPhone = emergencyContactPhone.trim() !== '';
+
+    if (hasEmergencyName && !hasEmergencyPhone) {
+      Alert.alert(
+        'Erro',
+        'Se informar o nome do contato de emergência, o telefone também deve ser informado'
+      );
+      return;
+    }
+
+    if (hasEmergencyPhone && !hasEmergencyName) {
+      Alert.alert(
+        'Erro',
+        'Se informar o telefone do contato de emergência, o nome também deve ser informado'
+      );
       return;
     }
 
@@ -63,6 +89,9 @@ export default function EditProfileScreen() {
       full_name: fullName.trim(),
       phone: phone.trim() || null,
       birth_date: formattedBirthDate || null,
+      emergency_contact_name: emergencyContactName.trim() || null,
+      emergency_contact_phone: emergencyContactPhone.trim() || null,
+      medical_notes: medicalNotes.trim() || null,
     });
 
     if (result.success) {
@@ -277,12 +306,57 @@ export default function EditProfileScreen() {
             </View>
           </View>
 
+          {/* Emergency Contact Section */}
+          <View style={styles.formSection}>
+            <View style={styles.sectionHeader}>
+              <Ionicons name="medical-outline" size={20} color="#6366F1" />
+              <Text style={styles.sectionTitle}>Informações de Emergência</Text>
+            </View>
+
+            <View style={styles.inputGroup}>
+              <Text style={styles.inputLabel}>Nome/Apelido do Contato</Text>
+              <Input
+                value={emergencyContactName}
+                onChangeText={setEmergencyContactName}
+                placeholder="Ex: Maria Silva"
+                autoCapitalize="words"
+                editable={!updatingProfile}
+              />
+            </View>
+
+            <View style={styles.inputGroup}>
+              <Text style={styles.inputLabel}>Telefone do Contato</Text>
+              <Input
+                value={emergencyContactPhone}
+                onChangeText={(text) =>
+                  setEmergencyContactPhone(formatPhone(text))
+                }
+                placeholder="(00) 00000-0000"
+                keyboardType="phone-pad"
+                editable={!updatingProfile}
+              />
+            </View>
+
+            <View style={styles.inputGroup}>
+              <Text style={styles.inputLabel}>Observações Médicas</Text>
+              <Input
+                value={medicalNotes}
+                onChangeText={setMedicalNotes}
+                placeholder="Informações médicas relevantes..."
+                multiline
+                numberOfLines={4}
+                style={styles.textArea}
+                editable={!updatingProfile}
+              />
+            </View>
+          </View>
+
           {/* Save Button */}
           <View style={styles.saveSection}>
             <Button
-              title={updatingProfile ? 'Salvando...' : 'Salvar alterações'}
+              title="Salvar alterações"
               onPress={handleSave}
-              disabled={updatingProfile}
+              loading={updatingProfile}
               fullWidth
             />
           </View>
@@ -322,6 +396,16 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: '#111827',
     marginBottom: 16,
+  },
+  sectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 16,
+  },
+  textArea: {
+    minHeight: 100,
+    textAlignVertical: 'top',
   },
   avatarContainer: {
     alignItems: 'center',

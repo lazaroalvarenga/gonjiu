@@ -47,6 +47,9 @@ export default function StudentDetailsScreen() {
   const [phone, setPhone] = useState('');
   const [birthDate, setBirthDate] = useState('');
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
+  const [emergencyContactName, setEmergencyContactName] = useState('');
+  const [emergencyContactPhone, setEmergencyContactPhone] = useState('');
+  const [medicalNotes, setMedicalNotes] = useState('');
   const [hasChanges, setHasChanges] = useState(false);
 
   // Initialize form with student data
@@ -57,6 +60,9 @@ export default function StudentDetailsScreen() {
       setPhone(student.phone || '');
       setBirthDate(student.birth_date || '');
       setAvatarUrl(student.avatar_url);
+      setEmergencyContactName(student.emergency_contact_name || '');
+      setEmergencyContactPhone(student.emergency_contact_phone || '');
+      setMedicalNotes(student.medical_notes || '');
       setHasChanges(false);
     }
   }, [student]);
@@ -69,10 +75,23 @@ export default function StudentDetailsScreen() {
         email !== (student.email || '') ||
         phone !== (student.phone || '') ||
         birthDate !== (student.birth_date || '') ||
-        avatarUrl !== student.avatar_url;
+        avatarUrl !== student.avatar_url ||
+        emergencyContactName !== (student.emergency_contact_name || '') ||
+        emergencyContactPhone !== (student.emergency_contact_phone || '') ||
+        medicalNotes !== (student.medical_notes || '');
       setHasChanges(changed);
     }
-  }, [fullName, email, phone, birthDate, avatarUrl, student]);
+  }, [
+    fullName,
+    email,
+    phone,
+    birthDate,
+    avatarUrl,
+    emergencyContactName,
+    emergencyContactPhone,
+    medicalNotes,
+    student,
+  ]);
 
   const handleSave = async () => {
     if (!id || !student) return;
@@ -100,12 +119,35 @@ export default function StudentDetailsScreen() {
       }
     }
 
+    // Validate emergency contact fields
+    const hasEmergencyName = emergencyContactName.trim() !== '';
+    const hasEmergencyPhone = emergencyContactPhone.trim() !== '';
+
+    if (hasEmergencyName && !hasEmergencyPhone) {
+      Alert.alert(
+        'Erro',
+        'Se informar o nome do contato de emergência, o telefone também deve ser informado'
+      );
+      return;
+    }
+
+    if (hasEmergencyPhone && !hasEmergencyName) {
+      Alert.alert(
+        'Erro',
+        'Se informar o telefone do contato de emergência, o nome também deve ser informado'
+      );
+      return;
+    }
+
     const result = await updateStudent(id, {
       full_name: fullName.trim(),
       email: email.trim(),
       phone: phone.trim() || null,
       birth_date: formattedBirthDate || null,
       avatar_url: avatarUrl,
+      emergency_contact_name: emergencyContactName.trim() || null,
+      emergency_contact_phone: emergencyContactPhone.trim() || null,
+      medical_notes: medicalNotes.trim() || null,
     });
 
     if (result.success) {
@@ -309,6 +351,48 @@ export default function StudentDetailsScreen() {
           </View>
         </Card>
 
+        {/* Emergency Contact Section */}
+        <Card padding="medium" style={styles.formCard}>
+          <View style={styles.sectionHeader}>
+            <Ionicons name="medical-outline" size={20} color="#6366F1" />
+            <Text style={styles.sectionTitle}>Informações de Emergência</Text>
+          </View>
+
+          <View style={styles.formSection}>
+            <Text style={styles.label}>Nome/Apelido do Contato</Text>
+            <Input
+              value={emergencyContactName}
+              onChangeText={setEmergencyContactName}
+              placeholder="Ex: Maria Silva"
+              autoCapitalize="words"
+            />
+          </View>
+
+          <View style={styles.formSection}>
+            <Text style={styles.label}>Telefone do Contato</Text>
+            <Input
+              value={emergencyContactPhone}
+              onChangeText={(text) =>
+                setEmergencyContactPhone(formatPhone(text))
+              }
+              placeholder="(00) 00000-0000"
+              keyboardType="phone-pad"
+            />
+          </View>
+
+          <View style={styles.formSection}>
+            <Text style={styles.label}>Observações Médicas</Text>
+            <Input
+              value={medicalNotes}
+              onChangeText={setMedicalNotes}
+              placeholder="Informações médicas relevantes..."
+              multiline
+              numberOfLines={4}
+              style={styles.textArea}
+            />
+          </View>
+        </Card>
+
         {/* Save Button */}
         <Button
           title="Salvar alterações"
@@ -404,6 +488,21 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '600',
     color: '#111827',
+  },
+  sectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 16,
+  },
+  sectionTitle: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: '#111827',
+  },
+  textArea: {
+    minHeight: 100,
+    textAlignVertical: 'top',
   },
   saveButton: {
     marginTop: 8,

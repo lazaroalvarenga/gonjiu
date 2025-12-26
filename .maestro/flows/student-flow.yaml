@@ -1,0 +1,21 @@
+appId: com.gonjiu.mobile
+---
+# Fluxo completo como aluno
+- launchApp
+- tapOn: "Email"
+- inputText: "lazaro+aluno@gonjiu.com"
+- tapOn: "Continuar"
+- assertVisible: "Código de acesso"
+- inputText: "123456" # OTP code (ajustar conforme necessário)
+- tapOn: "Entrar"
+- assertVisible: "Home" # Verificar se chegou na home
+- assertVisible: "Próxima aula" # Verificar se mostra próxima aula
+- tapOn: "Faturas"
+- assertVisible: "Faturas"
+- tapOn: "Aulas"
+- assertVisible: "Aulas"
+- tapOn: "Progresso"
+- assertVisible: "Progresso"
+- tapOn: "Check-ins"
+- assertVisible: "Check-ins"
+

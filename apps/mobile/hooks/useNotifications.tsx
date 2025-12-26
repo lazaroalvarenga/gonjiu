@@ -24,7 +24,8 @@ export interface NotificationPreferences {
 export function useNotifications() {
   const { user, isAuthenticated } = useAuth();
   const [expoPushToken, setExpoPushToken] = useState<string | null>(null);
-  const [notification, setNotification] = useState<Notifications.Notification | null>(null);
+  const [notification, setNotification] =
+    useState<Notifications.Notification | null>(null);
   const notificationListener = useRef<Notifications.Subscription>();
   const responseListener = useRef<Notifications.Subscription>();
 
@@ -109,9 +110,10 @@ async function registerForPushNotificationsAsync(): Promise<string | null> {
   }
 
   try {
-    const tokenData = await Notifications.getExpoPushTokenAsync({
-      projectId: process.env.EXPO_PUBLIC_PROJECT_ID || undefined,
-    });
+    // In managed Expo (Expo Go / EAS dev builds), projectId can usually be inferred
+    // If we need to support bare workflow or custom dev clients later,
+    // we can reintroduce an explicit projectId here from env or app config.
+    const tokenData = await Notifications.getExpoPushTokenAsync();
     token = tokenData.data;
   } catch (error) {
     console.error('Error getting Expo push token:', error);
@@ -205,7 +207,9 @@ export async function scheduleLocalNotification(
 /**
  * Cancel a scheduled notification
  */
-export async function cancelNotification(notificationId: string): Promise<void> {
+export async function cancelNotification(
+  notificationId: string
+): Promise<void> {
   await Notifications.cancelScheduledNotificationAsync(notificationId);
 }
 
@@ -229,4 +233,3 @@ export async function getBadgeCount(): Promise<number> {
 export async function setBadgeCount(count: number): Promise<void> {
   await Notifications.setBadgeCountAsync(count);
 }
-

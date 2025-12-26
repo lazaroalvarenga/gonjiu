@@ -33,6 +33,13 @@ pnpm-debug.log*
 !.env.local.example
 !env.cloud.example
 
+# Firebase configuration files (geralmente OK para commit, mas podem variar por ambiente)
+apps/mobile/google-services.json
+apps/mobile/GoogleService-Info.plist
+# Certificados APNs (NUNCA commitar)
+*.p8
+*.p12
+
 # Vercel
 .vercel
 

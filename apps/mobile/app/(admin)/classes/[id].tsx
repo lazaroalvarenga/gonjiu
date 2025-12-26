@@ -267,7 +267,8 @@ export default function EditClassScreen() {
         <Button
           title="Salvar alterações"
           onPress={handleSubmit}
-          disabled={!hasChanges || updatingClass}
+          loading={updatingClass}
+          disabled={!hasChanges}
           fullWidth
           style={styles.submitButton}
         />

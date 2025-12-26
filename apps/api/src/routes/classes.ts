@@ -96,7 +96,7 @@ router.get(
 router.post(
   '/',
   authenticate,
-  requireRole('admin'),
+  requireRole('admin', 'professor'),
   async (req: AuthenticatedRequest, res: Response): Promise<void> => {
     try {
       const payload = CreateClassSchema.parse({
@@ -167,7 +167,7 @@ router.post(
 router.patch(
   '/:id',
   authenticate,
-  requireRole('admin'),
+  requireRole('admin', 'professor'),
   async (req: AuthenticatedRequest, res: Response): Promise<void> => {
     try {
       const { id } = req.params;
@@ -314,7 +314,7 @@ router.patch(
 router.delete(
   '/:id',
   authenticate,
-  requireRole('admin'),
+  requireRole('admin', 'professor'),
   async (req: AuthenticatedRequest, res: Response): Promise<void> => {
     try {
       const { id } = req.params;

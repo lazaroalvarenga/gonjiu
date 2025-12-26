@@ -222,7 +222,7 @@ export default function ConfigureCompanyScreen() {
               <Button
                 title="Salvar"
                 onPress={handleSubmit(handleFormSubmit)}
-                disabled={loading}
+                loading={loading}
                 fullWidth
               />
             </View>

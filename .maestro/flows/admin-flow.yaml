@@ -1,0 +1,21 @@
+appId: com.gonjiu.mobile
+---
+# Fluxo completo como admin
+- launchApp
+- tapOn: "Email"
+- inputText: "lazaro@gonjiu.com"
+- tapOn: "Continuar"
+- assertVisible: "Código de acesso"
+- inputText: "123456" # OTP code
+- tapOn: "Entrar"
+- assertVisible: "Dashboard" # Verificar dashboard admin
+- assertVisible: "Alunos" # Verificar ações rápidas
+- tapOn: "Alunos"
+- assertVisible: "Alunos"
+- tapOn: "+" # Botão criar aluno
+- assertVisible: "Cadastrar aluno"
+- tapOn: "Aulas"
+- assertVisible: "Aulas"
+- tapOn: "Faturas"
+- assertVisible: "Faturas"
+

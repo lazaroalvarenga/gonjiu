@@ -9,6 +9,9 @@ export interface UpdateStudentData {
   birth_date?: string | null;
   avatar_url?: string | null;
   role?: 'student' | 'guardian' | 'admin';
+  emergency_contact_name?: string | null;
+  emergency_contact_phone?: string | null;
+  medical_notes?: string | null;
 }
 
 export function useUpdateStudent() {

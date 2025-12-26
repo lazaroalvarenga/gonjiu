@@ -185,7 +185,8 @@ export default function CreateProductScreen() {
           <Button
             title="Criar produto"
             onPress={handleSubmit}
-            disabled={loading || !name.trim() || !priceAmount.trim()}
+            loading={loading}
+            disabled={!name.trim() || !priceAmount.trim()}
             fullWidth
           />
         </View>

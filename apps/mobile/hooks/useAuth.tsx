@@ -14,11 +14,14 @@ const API_URL = getApiUrl();
 interface User {
   id: string;
   email: string;
-  role: 'student' | 'guardian' | 'admin';
+  role: 'student' | 'guardian' | 'admin' | 'professor';
   company_id: string;
   full_name?: string;
   phone?: string | null;
   birth_date?: string | null;
+  emergency_contact_name?: string | null;
+  emergency_contact_phone?: string | null;
+  medical_notes?: string | null;
 }
 
 interface Session {
@@ -109,6 +112,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
               full_name: profile.full_name,
               phone: profile.phone,
               birth_date: profile.birth_date,
+              emergency_contact_name: profile.emergency_contact_name,
+              emergency_contact_phone: profile.emergency_contact_phone,
+              medical_notes: profile.medical_notes,
             });
             setAvatarUrl(profile.avatar_url || null);
           } else {
@@ -159,6 +165,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             full_name: profile.full_name,
             phone: profile.phone,
             birth_date: profile.birth_date,
+            emergency_contact_name: profile.emergency_contact_name,
+            emergency_contact_phone: profile.emergency_contact_phone,
+            medical_notes: profile.medical_notes,
           });
         }
         setAvatarUrl(profile.avatar_url || null);

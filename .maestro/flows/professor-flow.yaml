@@ -1,0 +1,21 @@
+appId: com.gonjiu.mobile
+---
+# Fluxo completo como professor
+- launchApp
+- tapOn: "Email"
+- inputText: "professor@gonjiu.com" # Ajustar email do professor
+- tapOn: "Continuar"
+- assertVisible: "Código de acesso"
+- inputText: "123456" # OTP code
+- tapOn: "Entrar"
+- assertVisible: "Dashboard" # Verificar dashboard professor
+- assertVisible: "Alunos"
+- tapOn: "Alunos"
+- assertVisible: "Alunos"
+- tapOn: "+" # Botão criar aluno (professor pode criar)
+- assertVisible: "Cadastrar aluno"
+- tapOn: "Relatórios"
+- assertVisible: "Relatórios"
+- assertVisible: "Visão Geral"
+- assertVisible: "Frequência"
+

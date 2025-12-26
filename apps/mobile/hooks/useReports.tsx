@@ -3,16 +3,16 @@ import { apiRequest } from '../src/utils/apiClient';
 
 export interface DashboardMetrics {
   totalStudents: number;
-  totalSubscriptions: number;
+  totalSubscriptions?: number;
   activeSubscriptions: number;
-  pastDueSubscriptions: number;
-  totalInvoices: number;
-  openInvoices: number;
-  overdueInvoices: number;
-  paidInvoices: number;
-  monthlyRevenue: number;
-  defaultRate: number;
-  retentionRate: number;
+  pastDueSubscriptions?: number;
+  totalInvoices?: number;
+  openInvoices?: number;
+  overdueInvoices?: number;
+  paidInvoices?: number;
+  monthlyRevenue?: number;
+  defaultRate?: number;
+  retentionRate?: number;
   averageAttendance: number;
 }
 
@@ -162,4 +162,95 @@ export function useAttendanceReport(startDate?: string, endDate?: string) {
   }, [startDate, endDate]);
 
   return { report, loading, error, refetch: fetchReport };
+}
+
+export interface OverdueStudent {
+  id: string;
+  full_name: string;
+  email: string;
+  avatar_url: string | null;
+  overdueCount: number;
+  totalAmount: number;
+}
+
+export interface AbsentStudent {
+  id: string;
+  full_name: string;
+  email: string;
+  avatar_url: string | null;
+  daysSinceLastCheckIn: number | null;
+}
+
+export function useOverdueStudents() {
+  const [students, setStudents] = useState<OverdueStudent[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const fetchStudents = async () => {
+    try {
+      setLoading(true);
+      setError(null);
+
+      const response = await apiRequest<OverdueStudent[]>(
+        '/reports/overdue-students',
+        {
+          method: 'GET',
+        }
+      );
+
+      if (!response.ok || !response.data) {
+        throw new Error('Failed to fetch overdue students');
+      }
+
+      setStudents(response.data);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unknown error');
+      setStudents([]);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchStudents();
+  }, []);
+
+  return { students, loading, error, refetch: fetchStudents };
+}
+
+export function useAbsentStudents() {
+  const [students, setStudents] = useState<AbsentStudent[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const fetchStudents = async () => {
+    try {
+      setLoading(true);
+      setError(null);
+
+      const response = await apiRequest<AbsentStudent[]>(
+        '/reports/absent-students',
+        {
+          method: 'GET',
+        }
+      );
+
+      if (!response.ok || !response.data) {
+        throw new Error('Failed to fetch absent students');
+      }
+
+      setStudents(response.data);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unknown error');
+      setStudents([]);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchStudents();
+  }, []);
+
+  return { students, loading, error, refetch: fetchStudents };
 }

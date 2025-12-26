@@ -1,4 +1,4 @@
-import { Router, Response } from 'express';
+import { Router, Response, Request } from 'express';
 import { createServerClient } from '@gonjiu/supabase';
 import { authenticate, AuthenticatedRequest } from '../middleware/auth';
 import {
@@ -34,29 +34,29 @@ router.post(
 
       const supabase = createServerClient(supabaseUrl, supabaseKey);
 
-      // Check if token already exists (using raw query since types may not be updated yet)
-      const { data: existingToken } = await (supabase
-        .from('push_tokens' as any)
+      // Check if token already exists
+      const { data: existingToken } = await supabase
+        .from('push_tokens')
         .select('id')
         .eq('token', token)
-        .single() as any);
+        .single();
 
       if (existingToken) {
         // Update last_used_at
-        await (supabase
-          .from('push_tokens' as any)
+        await supabase
+          .from('push_tokens')
           .update({ last_used_at: new Date().toISOString() })
-          .eq('id', existingToken.id) as any);
+          .eq('id', existingToken.id);
       } else {
         // Insert new token
-        const { error: insertError } = await (supabase
-          .from('push_tokens' as any)
+        const { error: insertError } = await supabase
+          .from('push_tokens')
           .insert({
             profile_id: userId,
             token,
             device_type: null, // Can be detected from token format if needed
             last_used_at: new Date().toISOString(),
-          } as any) as any);
+          } as any);
 
         if (insertError) {
           console.error('Error storing push token:', insertError);

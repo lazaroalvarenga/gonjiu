@@ -24,7 +24,6 @@ import { useAdminProduct } from '../../../hooks/useAdminProduct';
 import { useUpdateProduct } from '../../../hooks/useUpdateProduct';
 import { useCreatePrice } from '../../../hooks/useCreatePrice';
 import { useUpdatePrice } from '../../../hooks/useUpdatePrice';
-import { Price } from '@gonjiu/types';
 import { Ionicons } from '@expo/vector-icons';
 
 export default function EditProductScreen() {
@@ -118,7 +117,10 @@ export default function EditProductScreen() {
       Alert.alert('Sucesso', 'Produto atualizado com sucesso!');
       await refetch();
     } else {
-      Alert.alert('Erro', result.error || 'Não foi possível atualizar o produto');
+      Alert.alert(
+        'Erro',
+        result.error || 'Não foi possível atualizar o produto'
+      );
     }
   };
 
@@ -263,7 +265,7 @@ export default function EditProductScreen() {
             <Button
               title="Salvar alterações"
               onPress={handleSaveProduct}
-              disabled={loading}
+              loading={loading}
               fullWidth
               style={styles.saveButton}
             />
@@ -289,20 +291,16 @@ export default function EditProductScreen() {
                 title="Alterar preço"
                 onPress={() => setEditingPrice(true)}
                 variant="secondary"
-                size="small"
                 style={styles.changePriceButton}
               />
             </View>
           ) : (
             <View style={styles.noPriceContainer}>
               <Ionicons name="pricetag-outline" size={32} color="#9CA3AF" />
-              <Text style={styles.noPriceText}>
-                Nenhum preço cadastrado
-              </Text>
+              <Text style={styles.noPriceText}>Nenhum preço cadastrado</Text>
               <Button
                 title="Adicionar preço"
                 onPress={() => setEditingPrice(true)}
-                size="small"
                 style={styles.addPriceButton}
               />
             </View>
@@ -337,13 +335,12 @@ export default function EditProductScreen() {
                     setNewPriceAmount('');
                   }}
                   variant="secondary"
-                  size="small"
                 />
                 <Button
                   title="Salvar"
                   onPress={handleCreateNewPrice}
-                  disabled={loading || !newPriceAmount.trim()}
-                  size="small"
+                  loading={creatingPrice}
+                  disabled={!newPriceAmount.trim()}
                 />
               </View>
             </View>
@@ -488,4 +485,3 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
 });
-

@@ -195,7 +195,7 @@ export default function CreateClassScreen() {
         <Button
           title="Criar aula"
           onPress={handleSubmit}
-          disabled={loading}
+          loading={loading}
           fullWidth
           style={styles.submitButton}
         />

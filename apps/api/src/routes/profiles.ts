@@ -1,6 +1,10 @@
 import { Router, Response } from 'express';
 import { createServerClient } from '@gonjiu/supabase';
-import { CreateProfileSchema, RoleSchema } from '@gonjiu/types';
+import {
+  CreateProfileSchema,
+  RoleSchema,
+  UpdateProfileSchema,
+} from '@gonjiu/types';
 import {
   authenticate,
   requireRole,
@@ -97,16 +101,26 @@ router.get(
   }
 );
 
-// Create profile (admin only)
+// Create profile (admin and professor - professor can only create students)
 router.post(
   '/',
   authenticate,
-  requireRole('admin'),
+  requireRole('admin', 'professor'),
   async (req: AuthenticatedRequest, res: Response): Promise<void> => {
     try {
+      // Professors can only create students
+      if (req.user!.role === 'professor' && req.body.role !== 'student') {
+        res.status(403).json({
+          error: 'Professors can only create student profiles',
+        });
+        return;
+      }
+
       const payload = CreateProfileSchema.parse({
         ...req.body,
         company_id: req.user!.company_id, // Force company_id from authenticated user
+        // Force role to 'student' if professor is creating
+        role: req.user!.role === 'professor' ? 'student' : req.body.role,
       });
 
       const supabaseUrl = process.env.SUPABASE_URL;
@@ -232,45 +246,70 @@ router.patch(
         return;
       }
 
+      // Validate payload with Zod schema
+      const payload = UpdateProfileSchema.safeParse(req.body);
+      if (!payload.success) {
+        res.status(400).json({
+          error: 'Invalid request',
+          details: payload.error.errors,
+        });
+        return;
+      }
+
+      const data = payload.data;
+
       // Build update object (only allowed fields - no role, no email change)
       const updateData: {
         full_name?: string;
         phone?: string | null;
         birth_date?: string | null;
+        emergency_contact_name?: string | null;
+        emergency_contact_phone?: string | null;
+        medical_notes?: string | null;
       } = {};
 
-      if (req.body.full_name !== undefined) {
-        if (
-          typeof req.body.full_name !== 'string' ||
-          req.body.full_name.length === 0
-        ) {
-          res
-            .status(400)
-            .json({ error: 'Full name must be a non-empty string' });
-          return;
-        }
-        updateData.full_name = req.body.full_name;
+      if (data.full_name !== undefined) {
+        updateData.full_name = data.full_name;
       }
 
-      if (req.body.phone !== undefined) {
-        updateData.phone =
-          req.body.phone === null || req.body.phone === ''
-            ? null
-            : req.body.phone;
+      if (data.phone !== undefined) {
+        updateData.phone = data.phone;
       }
 
-      if (req.body.birth_date !== undefined) {
-        if (req.body.birth_date === null || req.body.birth_date === '') {
+      if (data.birth_date !== undefined) {
+        if (data.birth_date === null || data.birth_date === '') {
           updateData.birth_date = null;
         } else {
           // Validate date format
-          const date = new Date(req.body.birth_date);
+          const date = new Date(data.birth_date);
           if (isNaN(date.getTime())) {
             res.status(400).json({ error: 'Invalid birth_date format' });
             return;
           }
-          updateData.birth_date = req.body.birth_date;
+          updateData.birth_date = data.birth_date;
         }
+      }
+
+      if (
+        'emergency_contact_name' in data &&
+        data.emergency_contact_name !== undefined
+      ) {
+        updateData.emergency_contact_name = data.emergency_contact_name as
+          | string
+          | null;
+      }
+
+      if (
+        'emergency_contact_phone' in data &&
+        data.emergency_contact_phone !== undefined
+      ) {
+        updateData.emergency_contact_phone = data.emergency_contact_phone as
+          | string
+          | null;
+      }
+
+      if ('medical_notes' in data && data.medical_notes !== undefined) {
+        updateData.medical_notes = data.medical_notes as string | null;
       }
 
       if (Object.keys(updateData).length === 0) {
@@ -320,13 +359,23 @@ router.patch(
       // Verify profile exists and belongs to company
       const { data: existingProfile, error: checkError } = await supabase
         .from('profiles')
-        .select('id, email')
+        .select('id, email, role')
         .eq('id', id)
         .eq('company_id', req.user!.company_id)
         .single();
 
       if (checkError || !existingProfile) {
         res.status(404).json({ error: 'Profile not found' });
+        return;
+      }
+
+      // Validate payload with Zod schema
+      const payload = UpdateProfileSchema.safeParse(req.body);
+      if (!payload.success) {
+        res.status(400).json({
+          error: 'Invalid request',
+          details: payload.error.errors,
+        });
         return;
       }
 
@@ -338,40 +387,26 @@ router.patch(
         birth_date?: string | null;
         avatar_url?: string | null;
         role?: string;
+        emergency_contact_name?: string | null;
+        emergency_contact_phone?: string | null;
+        medical_notes?: string | null;
       } = {};
 
-      if (req.body.full_name !== undefined) {
-        if (
-          typeof req.body.full_name !== 'string' ||
-          req.body.full_name.length === 0
-        ) {
-          res
-            .status(400)
-            .json({ error: 'Full name must be a non-empty string' });
-          return;
-        }
-        updateData.full_name = req.body.full_name;
+      const updateDataPayload = payload.data;
+
+      if (updateDataPayload.full_name !== undefined) {
+        updateData.full_name = updateDataPayload.full_name;
       }
 
-      if (req.body.email !== undefined) {
-        if (
-          typeof req.body.email !== 'string' ||
-          !req.body.email.includes('@')
-        ) {
-          res
-            .status(400)
-            .json({ error: 'Email must be a valid email address' });
-          return;
-        }
-
+      if (updateDataPayload.email !== undefined) {
         // Check if email is already taken by another user
-        if (req.body.email !== existingProfile.email) {
+        if (updateDataPayload.email !== (existingProfile as any).email) {
           const { data: emailCheck } = await supabase
             .from('profiles')
             .select('id')
-            .eq('email', req.body.email)
+            .eq('email', updateDataPayload.email)
             .neq('id', id)
-            .single();
+            .maybeSingle();
 
           if (emailCheck) {
             res.status(400).json({ error: 'Email already registered' });
@@ -381,7 +416,7 @@ router.patch(
           // Update email in Auth as well
           const { error: authUpdateError } =
             await supabase.auth.admin.updateUserById(id, {
-              email: req.body.email,
+              email: updateDataPayload.email,
             });
 
           if (authUpdateError) {
@@ -391,43 +426,41 @@ router.patch(
           }
         }
 
-        updateData.email = req.body.email;
+        updateData.email = updateDataPayload.email;
       }
 
-      if (req.body.phone !== undefined) {
-        updateData.phone =
-          req.body.phone === null || req.body.phone === ''
-            ? null
-            : req.body.phone;
+      if (updateDataPayload.phone !== undefined) {
+        updateData.phone = updateDataPayload.phone;
       }
 
-      if (req.body.birth_date !== undefined) {
-        if (req.body.birth_date === null || req.body.birth_date === '') {
+      if (updateDataPayload.birth_date !== undefined) {
+        if (
+          updateDataPayload.birth_date === null ||
+          updateDataPayload.birth_date === ''
+        ) {
           updateData.birth_date = null;
         } else {
           // Validate date format
-          const date = new Date(req.body.birth_date);
+          const date = new Date(updateDataPayload.birth_date);
           if (isNaN(date.getTime())) {
             res.status(400).json({ error: 'Invalid birth_date format' });
             return;
           }
-          updateData.birth_date = req.body.birth_date;
+          updateData.birth_date = updateDataPayload.birth_date;
         }
       }
 
-      if (req.body.avatar_url !== undefined) {
-        if (req.body.avatar_url === null || req.body.avatar_url === '') {
+      if (updateDataPayload.avatar_url !== undefined) {
+        if (
+          updateDataPayload.avatar_url === null ||
+          updateDataPayload.avatar_url === ''
+        ) {
           updateData.avatar_url = null;
-        } else if (typeof req.body.avatar_url !== 'string') {
-          res
-            .status(400)
-            .json({ error: 'avatar_url must be a valid URL string or null' });
-          return;
         } else {
           // Basic URL validation
           try {
-            new URL(req.body.avatar_url);
-            updateData.avatar_url = req.body.avatar_url.trim();
+            new URL(updateDataPayload.avatar_url);
+            updateData.avatar_url = updateDataPayload.avatar_url.trim();
           } catch {
             res.status(400).json({ error: 'avatar_url must be a valid URL' });
             return;
@@ -444,6 +477,31 @@ router.patch(
           return;
         }
         updateData.role = roleResult.data;
+      }
+
+      if (
+        'emergency_contact_name' in updateDataPayload &&
+        updateDataPayload.emergency_contact_name !== undefined
+      ) {
+        updateData.emergency_contact_name =
+          updateDataPayload.emergency_contact_name as string | null;
+      }
+
+      if (
+        'emergency_contact_phone' in updateDataPayload &&
+        updateDataPayload.emergency_contact_phone !== undefined
+      ) {
+        updateData.emergency_contact_phone =
+          updateDataPayload.emergency_contact_phone as string | null;
+      }
+
+      if (
+        'medical_notes' in updateDataPayload &&
+        updateDataPayload.medical_notes !== undefined
+      ) {
+        updateData.medical_notes = updateDataPayload.medical_notes as
+          | string
+          | null;
       }
 
       if (Object.keys(updateData).length === 0) {
@@ -504,7 +562,7 @@ router.delete(
       }
 
       // Prevent deleting admin profiles (safety check)
-      if (existingProfile.role === 'admin') {
+      if ((existingProfile as any).role === 'admin') {
         res.status(400).json({
           error: 'Cannot delete admin profiles for security reasons',
         });
@@ -512,7 +570,7 @@ router.delete(
       }
 
       // Check for active subscriptions (students)
-      if (existingProfile.role === 'student') {
+      if ((existingProfile as any).role === 'student') {
         const { data: activeSubscription } = await supabase
           .from('subscriptions')
           .select('id')

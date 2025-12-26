@@ -28,6 +28,7 @@ export default function RootLayout() {
             <Stack.Screen name="user-not-found" />
             <Stack.Screen name="(student)" />
             <Stack.Screen name="(admin)" />
+            <Stack.Screen name="(professor)" />
             <Stack.Screen name="(guardian)" />
           </Stack>
         </>

@@ -75,7 +75,6 @@ export default function CreateStudentScreen() {
 
   return (
     <Screen style={styles.container}>
-      <LoadingBar visible={loading} />
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         style={styles.keyboardView}
@@ -229,7 +228,7 @@ export default function CreateStudentScreen() {
               <Button
                 title="Cadastrar aluno"
                 onPress={handleSubmit(handleFormSubmit)}
-                disabled={loading}
+                loading={loading}
                 fullWidth
               />
             </View>

@@ -37,6 +37,8 @@ export default function Index() {
   switch (user.role) {
     case 'admin':
       return <Redirect href="/(admin)/dashboard" />;
+    case 'professor':
+      return <Redirect href="/(professor)/dashboard" />;
     case 'student':
       return <Redirect href="/(student)/home" />;
     case 'guardian':

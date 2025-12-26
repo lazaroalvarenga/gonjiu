@@ -1,0 +1,19 @@
+appId: com.gonjiu.mobile
+---
+# Fluxo completo como guardian
+- launchApp
+- tapOn: "Email"
+- inputText: "guardian@gonjiu.com" # Ajustar email do guardian
+- tapOn: "Continuar"
+- assertVisible: "Código de acesso"
+- inputText: "123456" # OTP code
+- tapOn: "Entrar"
+- assertVisible: "Selecionar Aluno" # Tela de seleção
+- tapOn: "Aluno Teste" # Selecionar primeiro aluno
+- assertVisible: "Home" # Home do aluno selecionado
+- assertVisible: "Próxima aula"
+- tapOn: "Faturas"
+- assertVisible: "Faturas"
+- tapOn: "Aulas"
+- assertVisible: "Aulas"
+

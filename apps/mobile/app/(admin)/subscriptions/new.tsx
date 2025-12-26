@@ -254,7 +254,8 @@ export default function CreateSubscriptionScreen() {
           <Button
             title="Criar assinatura"
             onPress={handleSubmit}
-            disabled={loading || !selectedStudent || !selectedPrice}
+            loading={loading}
+            disabled={!selectedStudent || !selectedPrice}
             fullWidth
           />
         </View>

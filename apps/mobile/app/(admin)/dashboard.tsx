@@ -4,7 +4,11 @@ import { StyleSheet, View, ScrollView, TouchableOpacity } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useAuth } from '../../hooks/useAuth';
 import { useStudents } from '../../hooks/useStudents';
-import { useDashboardMetrics } from '../../hooks/useReports';
+import {
+  useDashboardMetrics,
+  useOverdueStudents,
+  useAbsentStudents,
+} from '../../hooks/useReports';
 import { Ionicons } from '@expo/vector-icons';
 
 export default function AdminDashboardScreen() {
@@ -12,6 +16,8 @@ export default function AdminDashboardScreen() {
   const router = useRouter();
   const { students, loading: studentsLoading } = useStudents('student');
   const { metrics, loading: metricsLoading } = useDashboardMetrics();
+  const { students: overdueStudents } = useOverdueStudents();
+  const { students: absentStudents } = useAbsentStudents();
 
   return (
     <ScrollView style={{ flex: 1 }}>
@@ -35,6 +41,65 @@ export default function AdminDashboardScreen() {
             Olá, {user?.full_name?.split(' ')[0] || 'Admin'}! 👋
           </Text>
           <Text style={styles.subtitle}>Gerencie sua academia</Text>
+        </View>
+
+        {/* Navigation Section */}
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Navegue por</Text>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.navigationContainer}
+          >
+            <TouchableOpacity
+              style={styles.navButton}
+              onPress={() => router.push('/(admin)/students' as any)}
+            >
+              <Ionicons name="people" size={20} color="#111827" />
+              <Text style={styles.navButtonText}>Alunos</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.navButton}
+              onPress={() => router.push('/(admin)/classes' as any)}
+            >
+              <Ionicons name="calendar" size={20} color="#111827" />
+              <Text style={styles.navButtonText}>Aulas</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.navButton}
+              onPress={() => router.push('/(admin)/products' as any)}
+            >
+              <Ionicons name="document-text" size={20} color="#111827" />
+              <Text style={styles.navButtonText}>Planos</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.navButton}
+              onPress={() => router.push('/(admin)/invoices' as any)}
+            >
+              <Ionicons name="receipt" size={20} color="#111827" />
+              <Text style={styles.navButtonText}>Faturas</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.navButton}
+              onPress={() => router.push('/(admin)/subscriptions' as any)}
+            >
+              <Ionicons name="card" size={20} color="#111827" />
+              <Text style={styles.navButtonText}>Assinaturas</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.navButton}
+              onPress={() => router.push('/(admin)/profile/edit' as any)}
+            >
+              <Ionicons name="settings" size={20} color="#111827" />
+              <Text style={styles.navButtonText}>Configurações</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.navButton} onPress={signOut}>
+              <Ionicons name="log-out" size={20} color="#EF4444" />
+              <Text style={[styles.navButtonText, styles.navButtonTextDanger]}>
+                Sair
+              </Text>
+            </TouchableOpacity>
+          </ScrollView>
         </View>
 
         {/* Quick Actions */}
@@ -100,10 +165,11 @@ export default function AdminDashboardScreen() {
                     <Text
                       style={[
                         styles.statValue,
-                        metrics.overdueInvoices > 0 && styles.statValueWarning,
+                        (metrics.overdueInvoices || 0) > 0 &&
+                          styles.statValueWarning,
                       ]}
                     >
-                      {metrics.overdueInvoices}
+                      {metrics.overdueInvoices || 0}
                     </Text>
                     <Text style={styles.statLabel}>Faturas Vencidas</Text>
                   </View>
@@ -111,7 +177,7 @@ export default function AdminDashboardScreen() {
                 <View style={styles.statRow}>
                   <View style={styles.statItem}>
                     <Text style={styles.statValue}>
-                      R$ {metrics.monthlyRevenue.toFixed(2)}
+                      R$ {(metrics.monthlyRevenue || 0).toFixed(2)}
                     </Text>
                     <Text style={styles.statLabel}>Receita Mensal</Text>
                   </View>
@@ -119,10 +185,11 @@ export default function AdminDashboardScreen() {
                     <Text
                       style={[
                         styles.statValue,
-                        metrics.defaultRate > 20 && styles.statValueWarning,
+                        (metrics.defaultRate || 0) > 20 &&
+                          styles.statValueWarning,
                       ]}
                     >
-                      {metrics.defaultRate.toFixed(1)}%
+                      {(metrics.defaultRate || 0).toFixed(1)}%
                     </Text>
                     <Text style={styles.statLabel}>Taxa Inadimplência</Text>
                   </View>
@@ -139,6 +206,97 @@ export default function AdminDashboardScreen() {
             )}
           </Card>
         </View>
+
+        {/* Inadimplentes Card */}
+        {overdueStudents.length > 0 && (
+          <View style={styles.section}>
+            <Card padding="medium" style={styles.alertCard}>
+              <View style={styles.alertHeader}>
+                <Ionicons name="cash-outline" size={24} color="#EF4444" />
+                <Text style={styles.alertTitle}>Pagamentos pendentes</Text>
+              </View>
+              <Text style={styles.alertDescription}>
+                Existem {overdueStudents.length} aluno
+                {overdueStudents.length > 1 ? 's' : ''} com débitos. Nós já
+                enviamos a cobrança automática mas fique atento para não deixar
+                este número crescer.
+              </Text>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.studentsAvatars}
+              >
+                {overdueStudents.slice(0, 6).map((student) => (
+                  <TouchableOpacity
+                    key={student.id}
+                    onPress={() =>
+                      router.push(`/(admin)/students/${student.id}` as any)
+                    }
+                  >
+                    <Avatar
+                      src={student.avatar_url || undefined}
+                      name={student.full_name}
+                      size="small"
+                    />
+                  </TouchableOpacity>
+                ))}
+              </ScrollView>
+              <TouchableOpacity
+                style={styles.seeAllButton}
+                onPress={() => router.push('/(admin)/invoices' as any)}
+              >
+                <Text style={styles.seeAllButtonText}>Ver faturas</Text>
+                <Ionicons name="arrow-forward" size={16} color="#6366F1" />
+              </TouchableOpacity>
+            </Card>
+          </View>
+        )}
+
+        {/* Ausentes Card */}
+        {absentStudents.length > 0 && (
+          <View style={styles.section}>
+            <Card padding="medium" style={styles.alertCard}>
+              <View style={styles.alertHeader}>
+                <Ionicons name="warning-outline" size={24} color="#F59E0B" />
+                <Text style={styles.alertTitle}>Precisa da sua atenção</Text>
+              </View>
+              <Text style={styles.alertDescription}>
+                Você tem {absentStudents.length} aluno
+                {absentStudents.length > 1 ? 's' : ''} em risco, com mais de 14
+                dias sem participar de aulas.
+              </Text>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.studentsAvatars}
+              >
+                {absentStudents.slice(0, 6).map((student) => (
+                  <TouchableOpacity
+                    key={student.id}
+                    onPress={() =>
+                      router.push(`/(admin)/students/${student.id}` as any)
+                    }
+                  >
+                    <Avatar
+                      src={student.avatar_url || undefined}
+                      name={student.full_name}
+                      size="small"
+                    />
+                  </TouchableOpacity>
+                ))}
+              </ScrollView>
+              <TouchableOpacity
+                style={styles.seeAllButton}
+                onPress={() => router.push('/(admin)/students' as any)}
+              >
+                <Text style={styles.seeAllButtonText}>
+                  Convidar para próxima aula
+                </Text>
+                <Ionicons name="arrow-forward" size={16} color="#6366F1" />
+              </TouchableOpacity>
+            </Card>
+          </View>
+        )}
 
         {/* Recent Actions */}
         <View style={styles.section}>
@@ -335,5 +493,68 @@ const styles = StyleSheet.create({
   },
   logoutContainer: {
     marginTop: 32,
+  },
+  navigationContainer: {
+    flexDirection: 'row',
+    gap: 8,
+    paddingRight: 24,
+  },
+  navButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 12,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+    minHeight: 44,
+  },
+  navButtonText: {
+    fontSize: 14,
+    fontWeight: '500',
+    color: '#111827',
+  },
+  navButtonTextDanger: {
+    color: '#EF4444',
+  },
+  alertCard: {
+    backgroundColor: '#FEF2F2',
+    borderWidth: 1,
+    borderColor: '#FEE2E2',
+  },
+  alertHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    marginBottom: 12,
+  },
+  alertTitle: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: '#111827',
+  },
+  alertDescription: {
+    fontSize: 14,
+    color: '#6B7280',
+    lineHeight: 20,
+    marginBottom: 16,
+  },
+  studentsAvatars: {
+    flexDirection: 'row',
+    gap: 8,
+    marginBottom: 16,
+  },
+  seeAllButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    alignSelf: 'flex-start',
+  },
+  seeAllButtonText: {
+    fontSize: 14,
+    fontWeight: '500',
+    color: '#6366F1',
   },
 });

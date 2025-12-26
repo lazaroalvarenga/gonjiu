@@ -105,7 +105,7 @@ router.get(
 router.post(
   '/',
   authenticate,
-  requireRole('admin'),
+  requireRole('admin', 'professor'),
   async (req: AuthenticatedRequest, res: Response): Promise<void> => {
     try {
       const payload = CreateClassOccurrenceSchema.parse(req.body);
@@ -198,7 +198,7 @@ router.post(
 router.delete(
   '/:id',
   authenticate,
-  requireRole('admin'),
+  requireRole('admin', 'professor'),
   async (req: AuthenticatedRequest, res: Response): Promise<void> => {
     try {
       const { id } = req.params;
