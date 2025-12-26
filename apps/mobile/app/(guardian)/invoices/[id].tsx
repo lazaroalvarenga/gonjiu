@@ -277,7 +277,7 @@ export default function GuardianInvoiceDetailsScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F9FAFB',
+    backgroundColor: '#FFFFFF',
   },
   scrollContent: {
     padding: 24,
@@ -377,7 +377,7 @@ const styles = StyleSheet.create({
     color: '#111827',
   },
   pixKeyBox: {
-    backgroundColor: '#F9FAFB',
+    backgroundColor: '#FFFFFF',
     borderRadius: 8,
     padding: 16,
     borderWidth: 1,
@@ -410,7 +410,7 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
     gap: 12,
     padding: 16,
-    backgroundColor: '#F9FAFB',
+    backgroundColor: '#FFFFFF',
     borderRadius: 8,
     borderWidth: 1,
     borderColor: '#E5E7EB',

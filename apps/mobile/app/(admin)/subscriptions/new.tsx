@@ -267,7 +267,7 @@ export default function CreateSubscriptionScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F9FAFB',
+    backgroundColor: '#FFFFFF',
   },
   scrollView: {
     flex: 1,
@@ -294,7 +294,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24,
   },
   studentCard: {
-    backgroundColor: '#F3F4F6',
+    backgroundColor: '#FFFFFF',
     borderRadius: 12,
     padding: 16,
     marginRight: 12,
@@ -376,7 +376,7 @@ const styles = StyleSheet.create({
     padding: 24,
   },
   dateContainer: {
-    backgroundColor: '#F3F4F6',
+    backgroundColor: '#FFFFFF',
     borderRadius: 12,
     padding: 16,
     marginTop: 8,

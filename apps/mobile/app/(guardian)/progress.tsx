@@ -112,7 +112,7 @@ export default function GuardianProgressScreen() {
       brown: '#92400E',
       black: '#000000',
     };
-    return colors[beltColor.toLowerCase()] || '#F3F4F6';
+    return colors[beltColor.toLowerCase()] || '#FFFFFF';
   };
 
   // Filter data by period
@@ -439,7 +439,7 @@ export default function GuardianProgressScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F9FAFB',
+    backgroundColor: '#FFFFFF',
   },
   scrollContent: {
     padding: 24,

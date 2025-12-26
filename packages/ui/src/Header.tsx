@@ -211,14 +211,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 12,
     minHeight: 56,
-    borderBottomWidth: 1,
-    borderBottomColor: '#E5E7EB',
   },
   noBorderBottom: {
     borderBottomWidth: 0,
   },
   left: {
-    width: 48,
+    width: 56,
     alignItems: 'flex-start',
     justifyContent: 'center',
   },
@@ -229,7 +227,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
   },
   right: {
-    width: 48,
+    width: 56,
     alignItems: 'flex-end',
     justifyContent: 'center',
   },
@@ -264,6 +262,6 @@ const styles = StyleSheet.create({
     alignItems: 'flex-end',
   },
   placeholder: {
-    width: 48,
+    width: 56,
   },
 });

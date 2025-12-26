@@ -223,7 +223,7 @@ export default function InstructorAttendanceValidationScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F9FAFB',
+    backgroundColor: '#FFFFFF',
   },
   loadingContainer: {
     flex: 1,
@@ -263,7 +263,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#F0FDF4',
   },
   statusAbsent: {
-    backgroundColor: '#F9FAFB',
+    backgroundColor: '#FFFFFF',
   },
   statusText: {
     fontSize: 18,

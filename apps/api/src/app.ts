@@ -15,6 +15,7 @@ import { profilesRouter } from './routes/profiles';
 import { profileGuardiansRouter } from './routes/profile-guardians';
 import { uploadRouter } from './routes/upload';
 import { reportsRouter } from './routes/reports';
+import { timelineRouter } from './routes/timeline';
 import { notificationsRouter } from './routes/notifications';
 
 const app = express();
@@ -53,6 +54,7 @@ app.use('/profiles', profilesRouter);
 app.use('/profile-guardians', profileGuardiansRouter);
 app.use('/upload', uploadRouter);
 app.use('/reports', reportsRouter);
+app.use('/timeline', timelineRouter);
 app.use('/notifications', notificationsRouter);
 
 // Root

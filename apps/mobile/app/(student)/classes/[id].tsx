@@ -519,7 +519,7 @@ const styles = StyleSheet.create({
     color: '#166534',
   },
   unavailableCard: {
-    backgroundColor: '#F9FAFB',
+    backgroundColor: '#FFFFFF',
     borderColor: '#E5E7EB',
   },
   unavailableText: {

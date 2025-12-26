@@ -1,6 +1,6 @@
 import { Router, Response } from 'express';
 import { createServerClient } from '@gonjiu/supabase';
-import { CreateClassSchema, CreateClassOccurrenceSchema } from '@gonjiu/types';
+import { CreateClassSchema } from '@gonjiu/types';
 import {
   authenticate,
   requireRole,

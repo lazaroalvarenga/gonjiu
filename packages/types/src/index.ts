@@ -180,7 +180,9 @@ export const ProfileGraduationHistorySchema = z.object({
   graduation_level_id: z.string().uuid(),
   awarded_at: z.string(),
   awarded_by: z.string().uuid().nullable(),
-  notes: z.string().nullable(),
+  instructor_note: z.string().max(140).nullable(),
+  // Legacy field name for backward compatibility
+  notes: z.string().max(140).nullable().optional(),
 });
 
 export type ProfileGraduationHistory = z.infer<
@@ -190,7 +192,9 @@ export type ProfileGraduationHistory = z.infer<
 export const PromoteStudentSchema = z.object({
   profile_id: z.string().uuid(),
   graduation_level_id: z.string().uuid(),
-  notes: z.string().optional(),
+  instructor_note: z.string().max(140).optional(),
+  // Legacy field name for backward compatibility
+  notes: z.string().max(140).optional(),
 });
 
 export type PromoteStudent = z.infer<typeof PromoteStudentSchema>;
@@ -363,6 +367,45 @@ export const UpdateInvoiceSchema = z.object({
 });
 
 export type UpdateInvoice = z.infer<typeof UpdateInvoiceSchema>;
+
+// Timeline
+export const TimelineEventTypeSchema = z.enum([
+  'graduation',
+  'check_in',
+  'payment',
+]);
+export type TimelineEventType = z.infer<typeof TimelineEventTypeSchema>;
+
+export const TimelineEventSchema = z.object({
+  id: z.string().uuid(),
+  type: TimelineEventTypeSchema,
+  title: z.string(),
+  date: z.string(), // ISO date
+  relativeDate: z.string().optional(), // "2 days ago"
+  icon: z.string(), // icon name
+  metadata: z.object({
+    graduation_level_id: z.string().uuid().optional(),
+    graduation_level_name: z.string().optional(),
+    class_occurrence_id: z.string().uuid().optional(),
+    class_name: z.string().optional(),
+    invoice_id: z.string().uuid().optional(),
+    amount: z.number().optional(),
+    status: z.string().optional(),
+  }),
+  instructor_note: z.string().optional(), // if type === 'graduation'
+});
+
+export type TimelineEvent = z.infer<typeof TimelineEventSchema>;
+
+export const TimelineResponseSchema = z.object({
+  events: z.array(TimelineEventSchema),
+  total: z.number().int().nonnegative(),
+  limit: z.number().int().positive(),
+  offset: z.number().int().nonnegative(),
+  hasMore: z.boolean(),
+});
+
+export type TimelineResponse = z.infer<typeof TimelineResponseSchema>;
 
 // API Responses
 export const HealthResponseSchema = z.object({

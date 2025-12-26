@@ -35,29 +35,13 @@ export function useCheckIns() {
     setError(null);
 
     try {
-      const accessToken = await getAccessToken();
-      if (!accessToken) {
-        throw new Error('Não autenticado');
-      }
-
-      const response = await fetch(`${API_URL}/check-ins`, {
-        method: 'GET',
-        headers: {
-          Authorization: `Bearer ${accessToken}`,
-          'Content-Type': 'application/json',
-        },
-      });
-
-      if (!response.ok) {
-        const errorData = await response.json().catch(() => ({}));
-        throw new Error(errorData.error || 'Erro ao buscar check-ins');
-      }
-
-      const data: CheckInWithClass[] = await response.json();
-      setCheckIns(data);
-    } catch (err: any) {
-      console.error('Error fetching check-ins:', err);
-      setError(err.message || 'Erro ao carregar check-ins');
+      const data = await checkInsService.list({ profileId: user.id });
+      setCheckIns(data as CheckInWithClass[]);
+    } catch (err) {
+      const error =
+        err instanceof Error ? err : new Error('Erro ao carregar check-ins');
+      logger.error('Error fetching check-ins', error);
+      setError(error.message);
       setCheckIns([]);
     } finally {
       setLoading(false);
@@ -74,19 +58,4 @@ export function useCheckIns() {
     error,
     refetch: fetchCheckIns,
   };
-}
-
-async function getAccessToken(): Promise<string | null> {
-  try {
-    const AsyncStorage = (
-      await import('@react-native-async-storage/async-storage')
-    ).default;
-    const sessionData = await AsyncStorage.getItem('@gonjiu:session');
-    if (!sessionData) return null;
-    const session = JSON.parse(sessionData);
-    return session.accessToken || null;
-  } catch (error) {
-    console.error('Error getting access token:', error);
-    return null;
-  }
 }

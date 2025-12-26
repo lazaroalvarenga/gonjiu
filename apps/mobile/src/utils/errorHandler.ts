@@ -118,7 +118,8 @@ export async function handleUnauthorized() {
   ).default;
 
   // Clear session
-  await AsyncStorage.removeItem('@gonjiu:session');
+  const { STORAGE_KEYS } = await import('../constants');
+  await AsyncStorage.removeItem(STORAGE_KEYS.SESSION);
 
   // Show alert
   Alert.alert('Sessão Expirada', 'Sua sessão expirou. Faça login novamente.', [

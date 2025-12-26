@@ -237,7 +237,7 @@ export default function StudentHomeScreen() {
       brown: '#92400E',
       black: '#000000',
     };
-    return colors[beltColor.toLowerCase()] || '#F3F4F6';
+    return colors[beltColor.toLowerCase()] || '#FFFFFF';
   };
 
   if (loading || progressLoading) {
@@ -568,7 +568,7 @@ export default function StudentHomeScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F9FAFB',
+    backgroundColor: '#FFFFFF',
   },
   loadingContainer: {
     flex: 1,

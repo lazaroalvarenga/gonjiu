@@ -6,21 +6,14 @@ import {
   ScrollView,
   ActivityIndicator,
   TouchableOpacity,
-  TextInput,
   Alert,
   Modal,
 } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
-import {
-  Screen,
-  Header,
-  Card,
-  LoadingBar,
-  Avatar,
-  Button,
-} from '@gonjiu/ui';
+import { Screen, Header, Card, LoadingBar, Avatar, Button } from '@gonjiu/ui';
 import { useStudents } from '../../../../hooks/useStudents';
 import { useAllCheckIns } from '../../../../hooks/useAllCheckIns';
+import { NoteInput } from '../../../../components/NoteInput';
 import { Ionicons } from '@expo/vector-icons';
 
 interface GraduationHistoryItem {
@@ -47,7 +40,6 @@ export default function InstructorStudentProgressScreen() {
   >([]);
   const [availableGraduations, setAvailableGraduations] = useState<any[]>([]);
   const [loadingHistory, setLoadingHistory] = useState(true);
-  const [loadingGraduations, setLoadingGraduations] = useState(false);
   const [showPromoteModal, setShowPromoteModal] = useState(false);
   const [selectedGraduation, setSelectedGraduation] = useState<string | null>(
     null
@@ -95,7 +87,6 @@ export default function InstructorStudentProgressScreen() {
         }
 
         // Fetch available graduations
-        setLoadingGraduations(true);
         const graduationsResponse = await fetch(
           `${API_URL}/graduations?profileId=${id}`,
           {
@@ -115,7 +106,6 @@ export default function InstructorStudentProgressScreen() {
         console.error('Error fetching data:', err);
       } finally {
         setLoadingHistory(false);
-        setLoadingGraduations(false);
       }
     };
 
@@ -171,9 +161,7 @@ export default function InstructorStudentProgressScreen() {
       });
 
     // Sort by date (newest first)
-    return items.sort(
-      (a, b) => b.date.getTime() - a.date.getTime()
-    );
+    return items.sort((a, b) => b.date.getTime() - a.date.getTime());
   }, [graduationHistory, studentCheckIns]);
 
   // Group timeline by month
@@ -241,7 +229,7 @@ export default function InstructorStudentProgressScreen() {
         body: JSON.stringify({
           profile_id: id,
           graduation_level_id: selectedGraduation,
-          notes: notes.trim() || null,
+          instructor_note: notes.trim() || null,
         }),
       });
 
@@ -384,12 +372,8 @@ export default function InstructorStudentProgressScreen() {
             <View style={styles.timeline}>
               {Object.entries(timelineByMonth)
                 .sort((a, b) => {
-                  const dateA = new Date(
-                    a[1][0]?.date || new Date()
-                  ).getTime();
-                  const dateB = new Date(
-                    b[1][0]?.date || new Date()
-                  ).getTime();
+                  const dateA = new Date(a[1][0]?.date || new Date()).getTime();
+                  const dateB = new Date(b[1][0]?.date || new Date()).getTime();
                   return dateB - dateA;
                 })
                 .map(([month, items]) => (
@@ -418,9 +402,11 @@ export default function InstructorStudentProgressScreen() {
                               <Text style={styles.timelineDate}>
                                 {formatDate(item.date)}
                               </Text>
-                              {item.graduation.notes && (
+                              {(item.graduation.instructor_note ||
+                                item.graduation.notes) && (
                                 <Text style={styles.timelineNotes}>
-                                  {item.graduation.notes}
+                                  {item.graduation.instructor_note ||
+                                    item.graduation.notes}
                                 </Text>
                               )}
                             </View>
@@ -497,14 +483,11 @@ export default function InstructorStudentProgressScreen() {
               <Text style={[styles.modalLabel, { marginTop: 24 }]}>
                 Observação (opcional)
               </Text>
-              <TextInput
-                style={styles.notesInput}
+              <NoteInput
                 value={notes}
-                onChangeText={setNotes}
-                placeholder="Adicione uma observação..."
-                multiline
-                numberOfLines={3}
-                maxLength={200}
+                onChange={setNotes}
+                maxLength={140}
+                placeholder="Observação opcional (máx. 140 caracteres)"
               />
             </ScrollView>
 
@@ -537,7 +520,7 @@ export default function InstructorStudentProgressScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F9FAFB',
+    backgroundColor: '#FFFFFF',
   },
   scrollContent: {
     padding: 24,
@@ -627,7 +610,7 @@ const styles = StyleSheet.create({
     color: '#111827',
     marginTop: 8,
     padding: 12,
-    backgroundColor: '#F9FAFB',
+    backgroundColor: '#FFFFFF',
     borderRadius: 8,
   },
   validateButton: {
@@ -700,7 +683,7 @@ const styles = StyleSheet.create({
     color: '#111827',
     marginTop: 8,
     padding: 12,
-    backgroundColor: '#F9FAFB',
+    backgroundColor: '#FFFFFF',
     borderRadius: 8,
   },
   checkInText: {
@@ -790,4 +773,3 @@ const styles = StyleSheet.create({
     flex: 1,
   },
 });
-

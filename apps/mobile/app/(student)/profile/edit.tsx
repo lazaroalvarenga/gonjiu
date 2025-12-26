@@ -450,7 +450,7 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   inputDisabled: {
-    backgroundColor: '#F3F4F6',
+    backgroundColor: '#FFFFFF',
     color: '#6B7280',
   },
   saveSection: {

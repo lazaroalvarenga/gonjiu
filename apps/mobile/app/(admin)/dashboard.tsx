@@ -15,7 +15,9 @@ import {
   useOverdueStudents,
   useAbsentStudents,
 } from '../../hooks/useReports';
-import { apiRequest } from '../../src/utils/apiClient';
+import { classesService } from '../../src/services/api/classes';
+import { logger } from '../../src/utils/logger';
+import { getDayRange, formatTime } from '../../src/utils/formatters';
 import { Ionicons } from '@expo/vector-icons';
 
 interface ClassOccurrence {
@@ -41,14 +43,10 @@ export default function AdminDashboardScreen() {
 
   // Get today's date range
   const todayRange = useMemo(() => {
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const startDate = new Date(today);
-    const endDate = new Date(today);
-    endDate.setHours(23, 59, 59, 999);
+    const { start, end } = getDayRange();
     return {
-      start: startDate.toISOString(),
-      end: endDate.toISOString(),
+      start: start.toISOString(),
+      end: end.toISOString(),
     };
   }, []);
 
@@ -57,16 +55,13 @@ export default function AdminDashboardScreen() {
     const fetchTodayClasses = async () => {
       setLoadingClasses(true);
       try {
-        const response = await apiRequest<ClassOccurrence[]>(
-          `/class-occurrences?startDate=${todayRange.start}&endDate=${todayRange.end}`,
-          { method: 'GET' }
-        );
-
-        if (response.ok && response.data) {
-          setTodayClasses(response.data);
-        }
-      } catch (err: any) {
-        console.error('Error fetching today classes:', err);
+        const data = await classesService.occurrences.list({
+          startDate: todayRange.start,
+          endDate: todayRange.end,
+        });
+        setTodayClasses(data);
+      } catch (err) {
+        logger.error('Error fetching today classes', err);
       } finally {
         setLoadingClasses(false);
       }
@@ -89,18 +84,13 @@ export default function AdminDashboardScreen() {
     };
   }, [metrics]);
 
-  const formatTime = (timeString: string): string => {
-    const [hours, minutes] = timeString.split(':');
-    return `${hours}:${minutes}`;
-  };
-
   return (
     <Screen style={styles.container}>
       <Header
         title="Dashboard"
         right={
           <TouchableOpacity
-            onPress={() => router.push('/(admin)/profile/edit' as any)}
+            onPress={() => router.push('/(admin)/profile/edit')}
             hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
           >
             <Avatar
@@ -151,7 +141,7 @@ export default function AdminDashboardScreen() {
 
           {/* Financial Status Summary */}
           <TouchableOpacity
-            onPress={() => router.push('/(admin)/finance' as any)}
+            onPress={() => router.push('/(admin)/finance')}
             activeOpacity={0.7}
             style={styles.financialCardTouchable}
           >
@@ -161,7 +151,7 @@ export default function AdminDashboardScreen() {
                 <TouchableOpacity
                   onPress={(e) => {
                     e.stopPropagation();
-                    router.push('/(admin)/invoices' as any);
+                    router.push('/(admin)/invoices');
                   }}
                 >
                   <Text style={styles.seeAllText}>Ver faturas</Text>
@@ -227,7 +217,7 @@ export default function AdminDashboardScreen() {
               <View style={styles.sectionHeader}>
                 <Text style={styles.sectionTitle}>Aulas de Hoje</Text>
                 <TouchableOpacity
-                  onPress={() => router.push('/(admin)/classes' as any)}
+                  onPress={() => router.push('/(admin)/classes')}
                 >
                   <Text style={styles.seeAllText}>Ver todas</Text>
                 </TouchableOpacity>
@@ -239,9 +229,7 @@ export default function AdminDashboardScreen() {
                     style={styles.classItem}
                     onPress={() => {
                       if (classOcc.class_id) {
-                        router.push(
-                          `/(admin)/classes/${classOcc.class_id}` as any
-                        );
+                        router.push(`/(admin)/classes/${classOcc.class_id}`);
                       }
                     }}
                     activeOpacity={0.7}
@@ -287,7 +275,7 @@ export default function AdminDashboardScreen() {
               </View>
               <TouchableOpacity
                 style={styles.alertButton}
-                onPress={() => router.push('/(admin)/invoices' as any)}
+                onPress={() => router.push('/(admin)/invoices')}
               >
                 <Text style={styles.alertButtonText}>Ver faturas</Text>
                 <Ionicons name="arrow-forward" size={16} color="#EF4444" />
@@ -326,7 +314,7 @@ export default function AdminDashboardScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F9FAFB',
+    backgroundColor: '#FFFFFF',
   },
   scrollContent: {
     padding: 24,

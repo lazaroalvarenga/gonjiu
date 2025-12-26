@@ -396,7 +396,7 @@ export default function InstructorStudentHistoryScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F9FAFB',
+    backgroundColor: '#FFFFFF',
   },
   scrollContent: {
     padding: 24,
@@ -440,7 +440,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 8,
     borderRadius: 8,
-    backgroundColor: '#F3F4F6',
+    backgroundColor: '#FFFFFF',
     marginRight: 8,
   },
   filterButtonActive: {
@@ -554,7 +554,7 @@ const styles = StyleSheet.create({
     color: '#111827',
     marginTop: 8,
     padding: 12,
-    backgroundColor: '#F9FAFB',
+    backgroundColor: '#FFFFFF',
     borderRadius: 8,
   },
 });

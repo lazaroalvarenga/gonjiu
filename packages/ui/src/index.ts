@@ -7,6 +7,11 @@ export { PasswordInput } from './PasswordInput';
 export { IconGoogle } from './IconGoogle';
 export { IconApple } from './IconApple';
 export { LoadingBar } from './LoadingBar';
+export {
+  Navigation,
+  type NavigationProps,
+  type NavigationItem,
+} from './Navigation';
 export { InputOtpCode } from './InputOtpCode';
 export { Avatar } from './Avatar';
 export type { AvatarProps } from './Avatar';

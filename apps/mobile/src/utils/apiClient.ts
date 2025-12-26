@@ -13,9 +13,11 @@ import {
 } from './errorHandler';
 import { isOffline } from './networkStatus';
 import { Alert } from 'react-native';
+import { API_CONFIG, STORAGE_KEYS } from '../constants';
+import { logger } from './logger';
 
 const API_URL = getApiUrl();
-const DEFAULT_TIMEOUT = 15000; // 15 seconds
+const DEFAULT_TIMEOUT = API_CONFIG.TIMEOUT.DEFAULT;
 
 export interface ApiRequestOptions extends RequestInit {
   timeout?: number;
@@ -34,12 +36,12 @@ export interface ApiResponse<T = any> {
  */
 async function getAccessToken(): Promise<string | null> {
   try {
-    const sessionData = await AsyncStorage.getItem('@gonjiu:session');
+    const sessionData = await AsyncStorage.getItem(STORAGE_KEYS.SESSION);
     if (!sessionData) return null;
     const session = JSON.parse(sessionData);
     return session.accessToken || null;
   } catch (error) {
-    console.error('Error getting access token:', error);
+    logger.error('Error getting access token', error);
     return null;
   }
 }

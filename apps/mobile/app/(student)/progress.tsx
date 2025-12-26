@@ -13,6 +13,9 @@ import { useAuth } from '../../hooks/useAuth';
 import { useProgress } from '../../hooks/useProgress';
 import { useCheckIns } from '../../hooks/useCheckIns';
 import { useStudentHome } from '../../hooks/useStudentHome';
+// TODO: Re-enable when types are available
+// import { useTimeline } from '../../hooks/useTimeline';
+// import { TimelineList } from '../../components/TimelineList';
 import { Ionicons } from '@expo/vector-icons';
 
 type TimelineItem =
@@ -33,6 +36,12 @@ export default function ProgressScreen() {
   const { checkIns, loading: checkInsLoading } = useCheckIns();
   const { subscription } = useStudentHome();
   const [periodFilter, setPeriodFilter] = useState<PeriodFilter>('all');
+  // TODO: Enable unified timeline when types are available
+  // const [showUnifiedTimeline, setShowUnifiedTimeline] = useState(false);
+  // const { events: timelineEvents, loading: timelineLoading, hasMore, loadMore } = useTimeline(
+  //   user?.id || null,
+  //   periodFilter
+  // );
 
   const loading = progressLoading || checkInsLoading;
 
@@ -122,7 +131,7 @@ export default function ProgressScreen() {
       brown: '#92400E',
       black: '#000000',
     };
-    return colors[beltColor.toLowerCase()] || '#F3F4F6';
+    return colors[beltColor.toLowerCase()] || '#FFFFFF';
   };
 
   // Filter data by period
@@ -482,7 +491,7 @@ export default function ProgressScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F9FAFB',
+    backgroundColor: '#FFFFFF',
   },
   scrollContent: {
     padding: 24,
@@ -689,5 +698,26 @@ const styles = StyleSheet.create({
     color: '#6B7280',
     textAlign: 'center',
     lineHeight: 20,
+  },
+  timelineToggleCard: {
+    marginBottom: 16,
+  },
+  timelineToggle: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 8,
+  },
+  timelineToggleText: {
+    fontSize: 14,
+    fontWeight: '500',
+    color: '#111827',
+  },
+  unifiedTimelineCard: {
+    marginBottom: 16,
+  },
+  unifiedTimelineContainer: {
+    maxHeight: 400,
+    marginTop: 16,
   },
 });

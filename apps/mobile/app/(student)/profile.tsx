@@ -12,12 +12,15 @@ import { useRouter } from 'expo-router';
 import { Screen, Header, Card, LoadingBar } from '@gonjiu/ui';
 import { useAuth } from '../../hooks/useAuth';
 import { useStudentHome } from '../../hooks/useStudentHome';
+import { useInvoices } from '../../hooks/useInvoices';
+import { PaymentHistoryCard } from '../../components/PaymentHistoryCard';
 import { Ionicons } from '@expo/vector-icons';
 
 export default function ProfileScreen() {
   const { user, avatarUrl, signOut } = useAuth();
   const router = useRouter();
   const { subscription, loading: subscriptionLoading } = useStudentHome();
+  const { invoices, loading: invoicesLoading } = useInvoices();
 
   const formatCurrency = (amount: number) => {
     return new Intl.NumberFormat('pt-BR', {
@@ -150,6 +153,17 @@ export default function ProfileScreen() {
             <Text style={styles.statusLabel}>Status de matrícula</Text>
             <Text style={styles.statusValue}>{enrollmentStatus.text}</Text>
           </Card>
+        )}
+
+        {/* Payment History */}
+        {user && (
+          <PaymentHistoryCard
+            invoices={invoices || []}
+            loading={invoicesLoading}
+            onInvoicePress={(invoice) => {
+              router.push(`/(student)/invoices/${invoice.id}` as any);
+            }}
+          />
         )}
 
         {/* Quick Access */}

@@ -62,8 +62,15 @@ router.get(
         return;
       }
 
+      const profileData = profile as unknown as {
+        id: string;
+        company_id: string;
+        birth_date: string | null;
+        role: string;
+      };
+
       // Only students can have graduations
-      if (profile.role !== 'student') {
+      if (profileData.role !== 'student') {
         res.status(400).json({ error: 'Only students can have graduations' });
         return;
       }
@@ -72,14 +79,14 @@ router.get(
       if (
         req.user!.role !== 'admin' &&
         req.user!.id !== profileId &&
-        req.user!.company_id !== profile.company_id
+        req.user!.company_id !== profileData.company_id
       ) {
         res.status(403).json({ error: 'Forbidden' });
         return;
       }
 
       // Calculate student age
-      const studentAge = calculateAge(profile.birth_date);
+      const studentAge = calculateAge(profileData.birth_date);
       const ageCategory =
         studentAge !== null && studentAge <= 15 ? 'child' : 'adult';
 
@@ -87,7 +94,7 @@ router.get(
       const { data: graduations, error: graduationsError } = await supabase
         .from('graduation_levels')
         .select('*')
-        .eq('company_id', profile.company_id)
+        .eq('company_id', profileData.company_id)
         .eq('sport_type', 'bjj')
         .order('order_index', { ascending: true });
 
@@ -149,17 +156,24 @@ router.get(
       const supabase = createServerClient(supabaseUrl, supabaseKey);
 
       // Get student profile to check company
-      const { data: studentProfile } = await supabase
-        .from('profiles')
-        .select('company_id')
-        .eq('id', profileId)
-        .single();
+      const { data: studentProfile, error: studentProfileError } =
+        await supabase
+          .from('profiles')
+          .select('company_id')
+          .eq('id', profileId)
+          .single();
+
+      const studentProfileData = studentProfile as unknown as {
+        company_id: string;
+      } | null;
 
       // Check permissions: admin can view any student in their company, others only their own
       if (
         req.user!.role !== 'admin' &&
         req.user!.id !== profileId &&
-        (!studentProfile || studentProfile.company_id !== req.user!.company_id)
+        (studentProfileError ||
+          !studentProfileData ||
+          studentProfileData.company_id !== req.user!.company_id)
       ) {
         res.status(403).json({ error: 'Forbidden' });
         return;
@@ -220,14 +234,21 @@ router.post(
         return;
       }
 
+      const studentData = student as unknown as {
+        id: string;
+        company_id: string;
+        birth_date: string | null;
+        role: string;
+      };
+
       // Verify student is in the same company as admin
-      if (student.company_id !== req.user!.company_id) {
+      if (studentData.company_id !== req.user!.company_id) {
         res.status(403).json({ error: 'Forbidden' });
         return;
       }
 
       // Only students can be promoted
-      if (student.role !== 'student') {
+      if (studentData.role !== 'student') {
         res.status(400).json({ error: 'Only students can be promoted' });
         return;
       }
@@ -259,7 +280,7 @@ router.post(
       }
 
       // Calculate student age
-      const studentAge = calculateAge(student.birth_date);
+      const studentAge = calculateAge(studentData.birth_date);
 
       // Validate age constraints
       if (studentAge !== null) {
@@ -318,13 +339,17 @@ router.post(
         return;
       }
 
+      const lastGraduationData = lastGraduation as unknown as {
+        awarded_at: string;
+      } | null;
+
       // Validate minimum time constraint if applicable
       if (
         gradLevel.min_time_months !== null &&
         gradLevel.min_time_months !== undefined &&
-        lastGraduation
+        lastGraduationData
       ) {
-        const lastGraduationDate = new Date(lastGraduation.awarded_at);
+        const lastGraduationDate = new Date(lastGraduationData.awarded_at);
         const monthsSince = calculateMonthsBetween(
           lastGraduationDate,
           new Date()
@@ -339,14 +364,30 @@ router.post(
       }
 
       // Create graduation history record
+      // Support both instructor_note (new) and notes (legacy) for backward compatibility
+      const payloadWithNote = payload as any;
+      const noteValue =
+        payloadWithNote.instructor_note || payloadWithNote.notes || null;
+      if (noteValue && noteValue.length > 140) {
+        res.status(400).json({
+          error: 'Nota do instrutor deve ter no máximo 140 caracteres',
+        });
+        return;
+      }
+
+      const insertPayload: any = {
+        profile_id: payload.profile_id,
+        graduation_level_id: payload.graduation_level_id,
+        awarded_by: req.user!.id,
+      };
+
+      if (noteValue) {
+        insertPayload.instructor_note = noteValue;
+      }
+
       const { data: graduationHistory, error: insertError } = await supabase
         .from('profile_graduation_history')
-        .insert({
-          profile_id: payload.profile_id,
-          graduation_level_id: payload.graduation_level_id,
-          awarded_by: req.user!.id,
-          notes: payload.notes || null,
-        })
+        .insert(insertPayload)
         .select()
         .single();
 

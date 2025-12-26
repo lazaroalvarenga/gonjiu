@@ -8,6 +8,8 @@ import React, {
 import { useRouter, useSegments } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getApiUrl } from '../src/config/api';
+import { STORAGE_KEYS } from '../src/constants';
+import { logger } from '../src/utils/logger';
 
 const API_URL = getApiUrl();
 
@@ -90,7 +92,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const loadSession = async () => {
     try {
-      const storedSession = await AsyncStorage.getItem('@gonjiu:session');
+      const storedSession = await AsyncStorage.getItem(STORAGE_KEYS.SESSION);
       if (storedSession) {
         const session: Session = JSON.parse(storedSession);
 
@@ -119,21 +121,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             setAvatarUrl(profile.avatar_url || null);
           } else {
             // Session expired or invalid, clear it
-            await AsyncStorage.removeItem('@gonjiu:session');
+            await AsyncStorage.removeItem(STORAGE_KEYS.SESSION);
             setUser(null);
             setAvatarUrl(null);
           }
         } catch (error) {
-          console.error('Error verifying session:', error);
+          logger.error('Error verifying session', error);
           // On error, clear session
-          await AsyncStorage.removeItem('@gonjiu:session');
+          await AsyncStorage.removeItem(STORAGE_KEYS.SESSION);
           setUser(null);
           setAvatarUrl(null);
         }
       }
     } catch (error) {
-      console.error('Error loading session:', error);
-      await AsyncStorage.removeItem('@gonjiu:session');
+      logger.error('Error loading session', error);
+      await AsyncStorage.removeItem(STORAGE_KEYS.SESSION);
       setUser(null);
       setAvatarUrl(null);
     } finally {
@@ -145,7 +147,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!user) return;
 
     try {
-      const storedSession = await AsyncStorage.getItem('@gonjiu:session');
+      const storedSession = await AsyncStorage.getItem(STORAGE_KEYS.SESSION);
       if (!storedSession) return;
 
       const session: Session = JSON.parse(storedSession);
@@ -173,7 +175,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setAvatarUrl(profile.avatar_url || null);
       }
     } catch (error) {
-      console.error('Error refreshing user:', error);
+      logger.error('Error refreshing user', error);
     }
   };
 
@@ -189,9 +191,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         user: userData,
         savedAt: new Date().toISOString(),
       };
-      await AsyncStorage.setItem('@gonjiu:session', JSON.stringify(session));
+      await AsyncStorage.setItem(STORAGE_KEYS.SESSION, JSON.stringify(session));
     } catch (error) {
-      console.error('Error saving session:', error);
+      logger.error('Error saving session', error);
     }
   };
 
@@ -234,7 +236,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signOut = async () => {
     try {
       // Call logout endpoint
-      const storedSession = await AsyncStorage.getItem('@gonjiu:session');
+      const storedSession = await AsyncStorage.getItem(STORAGE_KEYS.SESSION);
       if (storedSession) {
         const session: Session = JSON.parse(storedSession);
         try {
@@ -246,13 +248,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             },
           });
         } catch (error) {
-          console.error('Error calling logout endpoint:', error);
+          logger.error('Error calling logout endpoint', error);
           // Continue with local logout even if API call fails
         }
       }
 
       // Clear local storage
-      await AsyncStorage.removeItem('@gonjiu:session');
+      await AsyncStorage.removeItem(STORAGE_KEYS.SESSION);
       setUser(null);
       setAvatarUrl(null);
 
