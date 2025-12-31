@@ -5,19 +5,15 @@ import {
   Text,
   ScrollView,
   TouchableOpacity,
-  Linking,
   Alert,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Screen, Header, Card, Button } from '@gonjiu/ui';
-import { useAuth } from '../../hooks/useAuth';
-import { useCompany } from '../../hooks/useCompany';
 import { Ionicons } from '@expo/vector-icons';
+import { HeaderTitle } from '../../../../packages/ui/src/Header';
 
 export default function SupportScreen() {
-  const { user, avatarUrl } = useAuth();
   const router = useRouter();
-  const { company } = useCompany();
 
   const handleContactSupport = () => {
     // For now, show a simple message since Company doesn't have contact fields
@@ -31,17 +27,9 @@ export default function SupportScreen() {
 
   return (
     <Screen style={styles.container}>
-      <Header
-        title="Suporte"
-        showBackButton
-        onBackPress={() => router.back()}
-        showAvatar
-        avatarProps={{
-          src: avatarUrl || undefined,
-          name: user?.full_name || user?.email || '',
-        }}
-      />
-
+      <Header>
+        <HeaderTitle>Suporte</HeaderTitle>
+      </Header>
       <ScrollView contentContainerStyle={styles.scrollContent}>
         {/* Short Explanation */}
         <View style={styles.explanationSection}>

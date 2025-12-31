@@ -11,9 +11,17 @@ export interface DashboardMetrics {
   overdueInvoices?: number;
   paidInvoices?: number;
   monthlyRevenue?: number;
+  previousMonthRevenue?: number;
+  paidRevenue?: number;
+  pendingRevenue?: number;
+  overdueRevenue?: number;
+  previousMonthPaidRevenue?: number;
+  previousMonthPendingRevenue?: number;
+  previousMonthOverdueRevenue?: number;
   defaultRate?: number;
   retentionRate?: number;
   averageAttendance: number;
+  totalCheckIns?: number;
 }
 
 export interface FinancialReport {

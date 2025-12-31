@@ -33,6 +33,16 @@ export default function Index() {
     return <Redirect href="/login" />;
   }
 
+  // If user has pending status AND is not admin/professor, redirect to pending approval screen
+  // Admins and professors don't need approval
+  if (
+    (user as any).status === 'pending' &&
+    user.role !== 'admin' &&
+    user.role !== 'professor'
+  ) {
+    return <Redirect href="/pending-approval" />;
+  }
+
   // If authenticated, redirect based on role
   switch (user.role) {
     case 'admin':

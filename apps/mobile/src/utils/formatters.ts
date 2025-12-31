@@ -17,6 +17,27 @@ export function formatCurrency(
 }
 
 /**
+ * Format currency value (already in reais) to Brazilian Real
+ */
+export function formatCurrencyFromReais(
+  amount: number,
+  currency: string = 'BRL'
+): string {
+  return new Intl.NumberFormat('pt-BR', {
+    style: 'currency',
+    currency,
+  }).format(amount);
+}
+
+/**
+ * Get month name in Portuguese (capitalized)
+ */
+export function getMonthName(date: Date = new Date()): string {
+  const monthName = date.toLocaleDateString('pt-BR', { month: 'long' });
+  return monthName.charAt(0).toUpperCase() + monthName.slice(1);
+}
+
+/**
  * Format date to Brazilian format
  */
 export function formatDate(
@@ -198,3 +219,16 @@ export function getWeekRange(date: Date = new Date()) {
   return { start, end };
 }
 
+/**
+ * Format user role to readable Portuguese text
+ */
+export function formatRole(role: string): string {
+  const roleMap: Record<string, string> = {
+    student: 'Aluno',
+    guardian: 'Responsável',
+    admin: 'Administrador',
+    professor: 'Professor',
+  };
+
+  return roleMap[role.toLowerCase()] || role;
+}

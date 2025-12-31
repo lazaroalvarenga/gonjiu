@@ -10,7 +10,7 @@ export interface Student extends Profile {
 /**
  * Hook for admin to list all students in their company
  */
-export function useStudents(role?: 'student' | 'guardian' | 'admin') {
+export function useStudents(limit?: number) {
   const { user, isAuthenticated } = useAuth();
   const [students, setStudents] = useState<Student[]>([]);
   const [loading, setLoading] = useState(true);
@@ -26,9 +26,14 @@ export function useStudents(role?: 'student' | 'guardian' | 'admin') {
     setError(null);
 
     try {
-      const endpoint = role ? `/profiles?role=${role}` : '/profiles';
-
-      const response = await apiRequest<Student[]>(endpoint, {
+      const queryParams: Record<string, string> = {
+        role: 'student',
+      };
+      if (limit) {
+        queryParams.limit = limit.toString();
+      }
+      const queryString = new URLSearchParams(queryParams).toString();
+      const response = await apiRequest<Student[]>(`/profiles?${queryString}`, {
         method: 'GET',
       });
 
@@ -36,12 +41,7 @@ export function useStudents(role?: 'student' | 'guardian' | 'admin') {
         throw new Error('Erro ao buscar alunos');
       }
 
-      // Filter to only students if role filter not provided
-      const filtered = role
-        ? response.data || []
-        : (response.data || []).filter((p) => p.role === 'student');
-
-      setStudents(filtered);
+      setStudents(response.data || []);
     } catch (err: any) {
       console.error('Error fetching students:', err);
       setError(err.message || 'Erro ao carregar alunos');
@@ -49,7 +49,7 @@ export function useStudents(role?: 'student' | 'guardian' | 'admin') {
     } finally {
       setLoading(false);
     }
-  }, [isAuthenticated, user, role]);
+  }, [isAuthenticated, user]);
 
   useEffect(() => {
     fetchStudents();

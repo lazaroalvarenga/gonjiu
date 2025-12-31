@@ -17,6 +17,9 @@ import { uploadRouter } from './routes/upload';
 import { reportsRouter } from './routes/reports';
 import { timelineRouter } from './routes/timeline';
 import { notificationsRouter } from './routes/notifications';
+import { retentionRouter } from './routes/retention';
+import { invitesRouter } from './routes/invites';
+import { registrationsRouter } from './routes/registrations';
 
 const app = express();
 
@@ -56,6 +59,9 @@ app.use('/upload', uploadRouter);
 app.use('/reports', reportsRouter);
 app.use('/timeline', timelineRouter);
 app.use('/notifications', notificationsRouter);
+app.use('/retention', retentionRouter);
+app.use('/invites', invitesRouter);
+app.use('/registrations', registrationsRouter);
 
 // Root
 app.get('/', (_req: Request, res: Response) => {

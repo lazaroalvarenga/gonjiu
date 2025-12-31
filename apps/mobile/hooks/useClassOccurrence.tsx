@@ -1,27 +1,48 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect } from 'react';
+import { apiRequest } from '../src/utils/apiClient';
 import { useAuth } from './useAuth';
-import { ClassOccurrence } from '@gonjiu/types';
-import { getApiUrl } from '../src/config/api';
 
-const API_URL = getApiUrl();
-
-export interface ClassOccurrenceWithClass extends ClassOccurrence {
-  classes?: {
+export interface ClassOccurrenceCheckIn {
+  id: string;
+  profile_id: string;
+  class_occurrence_id: string;
+  checked_in_at: string;
+  created_at: string;
+  profiles: {
     id: string;
-    name: string;
-    description?: string | null;
+    full_name: string;
+    email: string;
+    avatar_url: string | null;
   };
 }
 
-export function useClassOccurrence(classOccurrenceId: string | null) {
-  const { user, isAuthenticated } = useAuth();
-  const [classOccurrence, setClassOccurrence] =
-    useState<ClassOccurrenceWithClass | null>(null);
+export interface ClassOccurrenceDetails {
+  id: string;
+  class_id: string;
+  occurrence_date: string;
+  start_time: string;
+  end_time: string;
+  created_at: string;
+  check_ins_count: number;
+  classes: {
+    id: string;
+    name: string;
+    description: string | null;
+    company_id: string;
+  };
+  check_ins: ClassOccurrenceCheckIn[];
+}
+
+export function useClassOccurrence(occurrenceId: string | null) {
+  const { isAuthenticated } = useAuth();
+  const [occurrence, setOccurrence] = useState<ClassOccurrenceDetails | null>(
+    null
+  );
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const fetchClassOccurrence = useCallback(async () => {
-    if (!isAuthenticated || !user || !classOccurrenceId) {
+  const fetchOccurrence = async () => {
+    if (!isAuthenticated || !occurrenceId) {
       setLoading(false);
       return;
     }
@@ -30,64 +51,36 @@ export function useClassOccurrence(classOccurrenceId: string | null) {
     setError(null);
 
     try {
-      const accessToken = await getAccessToken();
-      if (!accessToken) {
-        throw new Error('Não autenticado');
-      }
-
-      const response = await fetch(
-        `${API_URL}/class-occurrences/${classOccurrenceId}`,
+      const response = await apiRequest<ClassOccurrenceDetails>(
+        `/class-occurrences/${occurrenceId}`,
         {
           method: 'GET',
-          headers: {
-            Authorization: `Bearer ${accessToken}`,
-            'Content-Type': 'application/json',
-          },
         }
       );
 
       if (!response.ok) {
-        if (response.status === 404) {
-          throw new Error('Aula não encontrada');
-        }
-        const errorData = await response.json().catch(() => ({}));
-        throw new Error(errorData.error || 'Erro ao buscar aula');
+        throw new Error('Falha ao buscar detalhes da aula');
       }
 
-      const data: ClassOccurrenceWithClass = await response.json();
-      setClassOccurrence(data);
-    } catch (err: any) {
-      console.error('Error fetching class occurrence:', err);
-      setError(err.message || 'Erro ao carregar aula');
-      setClassOccurrence(null);
+      setOccurrence(response.data || null);
+    } catch (err) {
+      const errorMessage =
+        err instanceof Error ? err.message : 'Erro desconhecido';
+      setError(errorMessage);
+      setOccurrence(null);
     } finally {
       setLoading(false);
     }
-  }, [isAuthenticated, user, classOccurrenceId]);
+  };
 
   useEffect(() => {
-    fetchClassOccurrence();
-  }, [fetchClassOccurrence]);
+    fetchOccurrence();
+  }, [isAuthenticated, occurrenceId]);
 
   return {
-    classOccurrence,
+    occurrence,
     loading,
     error,
-    refetch: fetchClassOccurrence,
+    refetch: fetchOccurrence,
   };
-}
-
-async function getAccessToken(): Promise<string | null> {
-  try {
-    const AsyncStorage = (
-      await import('@react-native-async-storage/async-storage')
-    ).default;
-    const sessionData = await AsyncStorage.getItem('@gonjiu:session');
-    if (!sessionData) return null;
-    const session = JSON.parse(sessionData);
-    return session.accessToken || null;
-  } catch (error) {
-    console.error('Error getting access token:', error);
-    return null;
-  }
 }

@@ -32,7 +32,7 @@ type PeriodFilter = 'all' | 'month' | '3months' | '6months' | 'year';
 export default function InstructorStudentHistoryScreen() {
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { students, loading: studentsLoading } = useStudents('student');
+  const { students, loading: studentsLoading } = useStudents();
   const { checkIns, loading: checkInsLoading } = useAllCheckIns();
   const [graduationHistory, setGraduationHistory] = useState<
     GraduationHistoryItem[]

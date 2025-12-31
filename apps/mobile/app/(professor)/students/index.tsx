@@ -17,7 +17,7 @@ import { Ionicons } from '@expo/vector-icons';
 export default function ProfessorStudentsListScreen() {
   useAuth(); // Keep for auth context
   const router = useRouter();
-  const { students, loading, error, refetch } = useStudents('student');
+  const { students, loading, error, refetch } = useStudents();
   const [searchQuery, setSearchQuery] = useState('');
 
   const filteredStudents = useMemo(() => {

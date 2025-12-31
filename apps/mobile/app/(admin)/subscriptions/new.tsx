@@ -25,7 +25,7 @@ export default function CreateSubscriptionScreen() {
   const router = useRouter();
   const { createSubscription, loading: creatingSubscription } =
     useCreateSubscription();
-  const { students, loading: studentsLoading } = useStudents('student');
+  const { students, loading: studentsLoading } = useStudents();
   const { products, loading: productsLoading } = useAdminProducts(true); // Only active products
 
   const [selectedStudent, setSelectedStudent] = useState<Profile | null>(null);

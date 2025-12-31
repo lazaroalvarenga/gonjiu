@@ -268,19 +268,18 @@ router.delete(
       // Get check-in to verify it exists and belongs to the company
       const { data: checkIn, error: fetchError } = await supabase
         .from('check_ins')
-        .select('*, profiles!inner(company_id)')
+        .select('*, profiles!inner(id, company_id)')
         .eq('id', id)
+        .eq('profiles.company_id', req.user!.company_id)
         .single();
 
       if (fetchError || !checkIn) {
-        res.status(404).json({ error: 'Check-in not found' });
-        return;
-      }
-
-      // Verify company access (RLS should handle this, but double-check)
-      const profile = checkIn.profiles as any;
-      if (profile?.company_id !== req.user!.company_id) {
-        res.status(403).json({ error: 'Forbidden' });
+        if (fetchError?.code === 'PGRST116') {
+          res.status(404).json({ error: 'Check-in not found' });
+          return;
+        }
+        console.error('Get check-in error:', fetchError);
+        res.status(500).json({ error: 'Failed to verify check-in' });
         return;
       }
 

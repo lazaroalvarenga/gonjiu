@@ -62,6 +62,7 @@ router.get(
           defaultRate: 0,
           retentionRate: 0,
           averageAttendance: 0,
+          totalCheckIns: 0,
         });
         return;
       }
@@ -95,6 +96,18 @@ router.get(
         0
       );
 
+      // Previous month dates
+      const firstDayOfPreviousMonth = new Date(
+        today.getFullYear(),
+        today.getMonth() - 1,
+        1
+      );
+      const lastDayOfPreviousMonth = new Date(
+        today.getFullYear(),
+        today.getMonth(),
+        0
+      );
+
       // Calculate metrics
       const totalStudents = studentIds.length;
       const totalSubscriptions = subscriptions?.length || 0;
@@ -118,6 +131,84 @@ router.get(
           )
           .reduce((sum, i) => sum + (i.amount || 0), 0) || 0;
 
+      // Previous month revenue (paid invoices last month)
+      const previousMonthRevenue =
+        invoices
+          ?.filter(
+            (i) =>
+              i.status === 'paid' &&
+              i.paid_at &&
+              new Date(i.paid_at) >= firstDayOfPreviousMonth &&
+              new Date(i.paid_at) <= lastDayOfPreviousMonth
+          )
+          .reduce((sum, i) => sum + (i.amount || 0), 0) || 0;
+
+      // Revenue by status (current month)
+      // Paid revenue (only paid invoices with paid_at in current month)
+      const paidRevenue =
+        invoices
+          ?.filter(
+            (i) =>
+              i.status === 'paid' &&
+              i.paid_at &&
+              new Date(i.paid_at) >= firstDayOfMonth &&
+              new Date(i.paid_at) <= lastDayOfMonth
+          )
+          .reduce((sum, i) => sum + (i.amount || 0), 0) || 0;
+
+      // Pending revenue (open invoices - all open invoices regardless of date)
+      const pendingRevenue =
+        invoices
+          ?.filter((i) => i.status === 'open')
+          .reduce((sum, i) => sum + (i.amount || 0), 0) || 0;
+
+      // Overdue revenue (overdue invoices - all overdue invoices regardless of date)
+      const overdueRevenue =
+        invoices
+          ?.filter((i) => i.status === 'overdue')
+          .reduce((sum, i) => sum + (i.amount || 0), 0) || 0;
+
+      // Revenue by status (previous month)
+      const previousMonthPaidRevenue =
+        invoices
+          ?.filter(
+            (i) =>
+              i.status === 'paid' &&
+              i.paid_at &&
+              new Date(i.paid_at) >= firstDayOfPreviousMonth &&
+              new Date(i.paid_at) <= lastDayOfPreviousMonth
+          )
+          .reduce((sum, i) => sum + (i.amount || 0), 0) || 0;
+
+      // For pending and overdue previous month, we calculate based on invoices that:
+      // 1. Were created before or during the previous month
+      // 2. Were not paid before the end of the previous month
+      // 3. Had due dates in the previous month or earlier
+
+      // Previous month pending revenue (open invoices that existed at end of previous month)
+      const previousMonthPendingRevenue =
+        invoices
+          ?.filter(
+            (i) =>
+              i.status === 'open' &&
+              new Date(i.created_at) <= lastDayOfPreviousMonth &&
+              (!i.paid_at || new Date(i.paid_at) > lastDayOfPreviousMonth) &&
+              new Date(i.due_date) <= lastDayOfPreviousMonth
+          )
+          .reduce((sum, i) => sum + (i.amount || 0), 0) || 0;
+
+      // Previous month overdue revenue (overdue invoices that existed at end of previous month)
+      const previousMonthOverdueRevenue =
+        invoices
+          ?.filter(
+            (i) =>
+              i.status === 'overdue' &&
+              new Date(i.created_at) <= lastDayOfPreviousMonth &&
+              (!i.paid_at || new Date(i.paid_at) > lastDayOfPreviousMonth) &&
+              new Date(i.due_date) < lastDayOfPreviousMonth
+          )
+          .reduce((sum, i) => sum + (i.amount || 0), 0) || 0;
+
       // Default rate (overdue + open invoices / total invoices)
       const defaultRate =
         totalInvoices > 0
@@ -129,6 +220,14 @@ router.get(
         totalSubscriptions > 0
           ? (activeSubscriptions.length / totalSubscriptions) * 100
           : 0;
+
+      // Get total check-ins count (all time)
+      const { data: allCheckIns } = await supabase
+        .from('check_ins')
+        .select('id')
+        .in('profile_id', studentIds);
+
+      const totalCheckIns = allCheckIns?.length || 0;
 
       // Get check-ins for average attendance (last 30 days)
       const thirtyDaysAgo = new Date();
@@ -155,6 +254,7 @@ router.get(
           totalStudents,
           activeSubscriptions: activeSubscriptions.length,
           averageAttendance: Math.round(averageAttendance * 100) / 100,
+          totalCheckIns,
         });
         return;
       }
@@ -170,9 +270,17 @@ router.get(
         overdueInvoices,
         paidInvoices,
         monthlyRevenue: monthlyRevenue / 100, // Convert from cents to reais
+        previousMonthRevenue: previousMonthRevenue / 100,
+        paidRevenue: paidRevenue / 100,
+        pendingRevenue: pendingRevenue / 100,
+        overdueRevenue: overdueRevenue / 100,
+        previousMonthPaidRevenue: previousMonthPaidRevenue / 100,
+        previousMonthPendingRevenue: previousMonthPendingRevenue / 100,
+        previousMonthOverdueRevenue: previousMonthOverdueRevenue / 100,
         defaultRate: Math.round(defaultRate * 100) / 100,
         retentionRate: Math.round(retentionRate * 100) / 100,
         averageAttendance: Math.round(averageAttendance * 100) / 100,
+        totalCheckIns,
       });
     } catch (error) {
       console.error('Get dashboard metrics error:', error);

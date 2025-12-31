@@ -31,7 +31,7 @@ interface StudentWithStatus {
 
 export default function AdminStudentsListScreen() {
   const router = useRouter();
-  const { students, loading: studentsLoading } = useStudents('student');
+  const { students, loading: studentsLoading } = useStudents();
   const [studentsWithStatus, setStudentsWithStatus] = useState<
     StudentWithStatus[]
   >([]);

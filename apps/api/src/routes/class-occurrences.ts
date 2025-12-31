@@ -64,10 +64,70 @@ router.get(
   }
 );
 
-// Get single class occurrence
+// Get next class occurrence for company
+router.get(
+  '/next',
+  authenticate,
+  requireRole('admin', 'professor'),
+  async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+    try {
+      const supabaseUrl = process.env.SUPABASE_URL;
+      const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+
+      if (!supabaseUrl || !supabaseKey) {
+        res.status(500).json({ error: 'Server configuration error' });
+        return;
+      }
+
+      const supabase = createServerClient(supabaseUrl, supabaseKey);
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      const todayStr = today.toISOString().split('T')[0];
+
+      // Get next class occurrence (today or future)
+      const { data: nextOccurrence, error } = await supabase
+        .from('class_occurrences')
+        .select('*, classes!inner(company_id, name, description)')
+        .eq('classes.company_id', req.user!.company_id)
+        .gte('occurrence_date', todayStr)
+        .order('occurrence_date', { ascending: true })
+        .order('start_time', { ascending: true })
+        .limit(1)
+        .single();
+
+      if (error) {
+        // No future occurrences found
+        if (error.code === 'PGRST116') {
+          res.json(null);
+          return;
+        }
+        console.error('Get next class occurrence error:', error);
+        res.status(500).json({ error: 'Failed to get next class occurrence' });
+        return;
+      }
+
+      // Get check-ins count for this occurrence
+      const { count: checkInsCount } = await supabase
+        .from('check_ins')
+        .select('*', { count: 'exact', head: true })
+        .eq('class_occurrence_id', (nextOccurrence as any).id);
+
+      res.json({
+        ...(nextOccurrence as any),
+        check_ins_count: checkInsCount || 0,
+      });
+    } catch (error) {
+      console.error('Get next class occurrence error:', error);
+      res.status(500).json({ error: 'Failed to get next class occurrence' });
+    }
+  }
+);
+
+// Get single class occurrence with check-ins
 router.get(
   '/:id',
   authenticate,
+  requireRole('admin', 'professor'),
   async (req: AuthenticatedRequest, res: Response): Promise<void> => {
     try {
       const { id } = req.params;
@@ -81,19 +141,93 @@ router.get(
 
       const supabase = createServerClient(supabaseUrl, supabaseKey);
 
-      const { data: occurrence, error } = await supabase
+      // Get class occurrence with class details
+      const { data: occurrence, error: occurrenceError } = await supabase
         .from('class_occurrences')
         .select('*, classes!inner(company_id, name, description)')
         .eq('id', id)
         .eq('classes.company_id', req.user!.company_id)
         .single();
 
-      if (error || !occurrence) {
+      if (occurrenceError || !occurrence) {
         res.status(404).json({ error: 'Class occurrence not found' });
         return;
       }
 
-      res.json(occurrence);
+      // Get all check-ins for this occurrence with student details
+      const { data: checkIns, error: checkInsError } = await supabase
+        .from('check_ins')
+        .select('*, profiles(id, full_name, email, avatar_url)')
+        .eq('class_occurrence_id', id)
+        .order('checked_in_at', { ascending: false });
+
+      if (checkInsError) {
+        console.error('Get check-ins error:', checkInsError);
+        res.status(500).json({ error: 'Failed to get check-ins' });
+        return;
+      }
+
+      res.json({
+        ...(occurrence as any),
+        check_ins: checkIns || [],
+        check_ins_count: checkIns?.length || 0,
+      });
+    } catch (error) {
+      console.error('Get class occurrence error:', error);
+      res.status(500).json({ error: 'Failed to get class occurrence' });
+    }
+  }
+);
+
+// Get single class occurrence with check-ins
+router.get(
+  '/:id',
+  authenticate,
+  requireRole('admin', 'professor'),
+  async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+    try {
+      const { id } = req.params;
+      const supabaseUrl = process.env.SUPABASE_URL;
+      const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+
+      if (!supabaseUrl || !supabaseKey) {
+        res.status(500).json({ error: 'Server configuration error' });
+        return;
+      }
+
+      const supabase = createServerClient(supabaseUrl, supabaseKey);
+
+      // Get class occurrence with class details
+      const { data: occurrence, error: occurrenceError } = await supabase
+        .from('class_occurrences')
+        .select('*, classes!inner(company_id, name, description)')
+        .eq('id', id)
+        .eq('classes.company_id', req.user!.company_id)
+        .single();
+
+      if (occurrenceError || !occurrence) {
+        res.status(404).json({ error: 'Class occurrence not found' });
+        return;
+      }
+
+      // Get all check-ins for this occurrence with student details
+      const { data: checkIns, error: checkInsError } = await supabase
+        .from('check_ins')
+        .select('*, profiles(id, full_name, email, avatar_url)')
+        .eq('class_occurrence_id', id)
+        .order('checked_in_at', { ascending: false });
+
+      if (checkInsError) {
+        console.error('Get check-ins error:', checkInsError);
+        res.status(500).json({ error: 'Failed to get check-ins' });
+        return;
+      }
+
+      res.json({
+        ...(occurrence as any),
+        check_ins: checkIns || [],
+        check_ins_count: checkIns?.length || 0,
+      });
     } catch (error) {
       console.error('Get class occurrence error:', error);
       res.status(500).json({ error: 'Failed to get class occurrence' });

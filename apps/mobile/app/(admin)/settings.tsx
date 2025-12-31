@@ -7,9 +7,18 @@ import {
   ActivityIndicator,
   Switch,
   Alert,
+  TouchableOpacity,
 } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Screen, Header, LoadingBar, Card, Input, Button } from '@gonjiu/ui';
+import {
+  Screen,
+  Header,
+  LoadingBar,
+  Card,
+  Input,
+  Button,
+  CompanyLogo,
+} from '@gonjiu/ui';
 import { useCompany } from '../../hooks/useCompany';
 import { useConfigureCompany } from '../../hooks/useConfigureCompany';
 import { Ionicons } from '@expo/vector-icons';
@@ -17,7 +26,15 @@ import { Ionicons } from '@expo/vector-icons';
 export default function AdminSettingsScreen() {
   const router = useRouter();
   const { company, loading: companyLoading, refetch } = useCompany();
-  const { form, onSubmit, loading: saving } = useConfigureCompany();
+  const {
+    form,
+    onSubmit,
+    loading: saving,
+    logoUrl,
+    uploadLogo,
+    deleteLogo,
+    uploadingLogo,
+  } = useConfigureCompany();
 
   const {
     setValue,
@@ -84,11 +101,13 @@ export default function AdminSettingsScreen() {
   if (companyLoading) {
     return (
       <Screen style={styles.container}>
-        <Header
-          title="Configurações"
-          showBackButton
-          onBackPress={() => router.back()}
-        />
+        <Header>
+          <TouchableOpacity onPress={() => router.back()}>
+            <Ionicons name="arrow-back" size={24} color="#111827" />
+          </TouchableOpacity>
+          <Text style={styles.headerTitle}>Configurações</Text>
+          <View style={styles.headerRight} />
+        </Header>
         <LoadingBar visible={true} />
         <View style={styles.loadingContainer}>
           <ActivityIndicator size="large" color="#111827" />
@@ -99,11 +118,13 @@ export default function AdminSettingsScreen() {
 
   return (
     <Screen style={styles.container}>
-      <Header
-        title="Configurações"
-        showBackButton
-        onBackPress={() => router.back()}
-      />
+      <Header>
+        <TouchableOpacity onPress={() => router.back()}>
+          <Ionicons name="arrow-back" size={24} color="#111827" />
+        </TouchableOpacity>
+        <Text style={styles.headerTitle}>Configurações</Text>
+        <View style={styles.headerRight} />
+      </Header>
       <LoadingBar visible={saving} />
       <ScrollView
         style={styles.scrollView}
@@ -115,6 +136,88 @@ export default function AdminSettingsScreen() {
             <Ionicons name="business-outline" size={20} color="#6366F1" />
             <Text style={styles.sectionTitle}>Informações Básicas</Text>
           </View>
+
+          {/* Logo Upload Section */}
+          <View style={styles.logoSection}>
+            <Text style={styles.label}>Logo da Academia</Text>
+            <View style={styles.logoContainer}>
+              <CompanyLogo
+                src={logoUrl || undefined}
+                companyName={watch('name') || company?.name || ''}
+                size="large"
+              />
+              <View style={styles.logoActions}>
+                <TouchableOpacity
+                  style={styles.logoButton}
+                  onPress={async () => {
+                    const success = await uploadLogo();
+                    if (success) {
+                      await refetch();
+                    }
+                  }}
+                  disabled={uploadingLogo}
+                >
+                  <Ionicons
+                    name="camera-outline"
+                    size={20}
+                    color={uploadingLogo ? '#9CA3AF' : '#6366F1'}
+                  />
+                  <Text
+                    style={[
+                      styles.logoButtonText,
+                      uploadingLogo && styles.logoButtonTextDisabled,
+                    ]}
+                  >
+                    {uploadingLogo ? 'Enviando...' : 'Alterar logo'}
+                  </Text>
+                </TouchableOpacity>
+                {logoUrl && (
+                  <TouchableOpacity
+                    style={[styles.logoButton, styles.logoButtonDanger]}
+                    onPress={async () => {
+                      Alert.alert(
+                        'Remover Logo',
+                        'Tem certeza que deseja remover o logo?',
+                        [
+                          { text: 'Cancelar', style: 'cancel' },
+                          {
+                            text: 'Remover',
+                            style: 'destructive',
+                            onPress: async () => {
+                              const success = await deleteLogo();
+                              if (success) {
+                                await refetch();
+                              }
+                            },
+                          },
+                        ]
+                      );
+                    }}
+                    disabled={uploadingLogo}
+                  >
+                    <Ionicons
+                      name="trash-outline"
+                      size={20}
+                      color={uploadingLogo ? '#9CA3AF' : '#EF4444'}
+                    />
+                    <Text
+                      style={[
+                        styles.logoButtonText,
+                        styles.logoButtonTextDanger,
+                        uploadingLogo && styles.logoButtonTextDisabled,
+                      ]}
+                    >
+                      Remover
+                    </Text>
+                  </TouchableOpacity>
+                )}
+              </View>
+            </View>
+            <Text style={styles.hint}>
+              Tamanho recomendado: 512x512px. Formatos: JPG ou PNG (máx. 5MB)
+            </Text>
+          </View>
+
           <View style={styles.formGroup}>
             <Text style={styles.label}>Nome da academia</Text>
             <Input
@@ -203,7 +306,7 @@ export default function AdminSettingsScreen() {
           loading={saving}
           disabled={!hasChanges}
           fullWidth
-          variant="primary"
+          kind="primary"
           style={styles.saveButton}
         />
       </ScrollView>
@@ -286,5 +389,52 @@ const styles = StyleSheet.create({
   },
   saveButton: {
     marginTop: 8,
+  },
+  headerTitle: {
+    fontSize: 18,
+    fontWeight: '500',
+    color: '#111827',
+  },
+  headerRight: {
+    width: 24,
+  },
+  logoSection: {
+    marginBottom: 24,
+    gap: 12,
+  },
+  logoContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 16,
+  },
+  logoActions: {
+    flex: 1,
+    gap: 8,
+  },
+  logoButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+    backgroundColor: '#FFFFFF',
+  },
+  logoButtonDanger: {
+    borderColor: '#FEE2E2',
+    backgroundColor: '#FEF2F2',
+  },
+  logoButtonText: {
+    fontSize: 14,
+    fontWeight: '500',
+    color: '#6366F1',
+  },
+  logoButtonTextDanger: {
+    color: '#EF4444',
+  },
+  logoButtonTextDisabled: {
+    color: '#9CA3AF',
   },
 });

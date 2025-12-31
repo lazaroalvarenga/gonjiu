@@ -29,7 +29,7 @@ export interface InvoiceWithStudent extends Invoice {
  */
 export function useAdminInvoices() {
   const { user, isAuthenticated } = useAuth();
-  const { students } = useStudents('student');
+  const { students } = useStudents();
   const [invoices, setInvoices] = useState<InvoiceWithStudent[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);

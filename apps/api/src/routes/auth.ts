@@ -278,11 +278,15 @@ router.post(
 
       const supabase = createServerClient(supabaseUrl, supabaseKey);
 
+      // Normalize email to lowercase for comparison
+      const normalizedEmail = payload.email.toLowerCase().trim();
+
       // Check if user exists in profiles table
+      // Use ilike for case-insensitive matching (PostgreSQL)
       const { data: profile, error: profileError } = await supabase
         .from('profiles')
         .select('id, full_name')
-        .eq('email', payload.email)
+        .ilike('email', normalizedEmail)
         .maybeSingle();
 
       if (profileError) {

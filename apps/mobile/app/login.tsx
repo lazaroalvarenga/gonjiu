@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   StyleSheet,
@@ -7,16 +7,27 @@ import {
   Platform,
   ScrollView,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Screen, Button, Input } from '@gonjiu/ui';
 
 // API URL configuration
 const API_URL = process.env.EXPO_PUBLIC_API_URL || 'http://localhost:3001';
 export default function LoginScreen() {
-  const [email, setEmail] = useState('');
+  const params = useLocalSearchParams<{ email?: string; message?: string }>();
+  const [email, setEmail] = useState(params.email || '');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [successMessage, setSuccessMessage] = useState(params.message || '');
   const router = useRouter();
+
+  useEffect(() => {
+    if (params.email) {
+      setEmail(params.email);
+    }
+    if (params.message) {
+      setSuccessMessage(params.message);
+    }
+  }, [params]);
 
   const validateEmail = (email: string): boolean => {
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -97,6 +108,11 @@ export default function LoginScreen() {
         >
           <View style={styles.content}>
             <Text style={styles.title}>Qual é o seu e-mail?</Text>
+            {successMessage ? (
+              <View style={styles.successContainer}>
+                <Text style={styles.successText}>{successMessage}</Text>
+              </View>
+            ) : null}
             <View style={styles.inputContainer}>
               <Input
                 placeholder="Informar e-mail"
@@ -104,12 +120,13 @@ export default function LoginScreen() {
                 onChangeText={(text: string) => {
                   setEmail(text);
                   setError('');
+                  setSuccessMessage(''); // Clear success message when typing
                 }}
                 onSubmitEditing={handleContinue}
                 returnKeyType="next"
                 keyboardType="email-address"
                 autoCapitalize="none"
-                autoFocus
+                autoFocus={!params.email}
                 error={!!error}
                 editable={!loading}
               />
@@ -181,6 +198,19 @@ const styles = StyleSheet.create({
     color: '#EF4444',
     fontWeight: '500',
     marginTop: 8,
+  },
+  successContainer: {
+    backgroundColor: '#F0FDF4',
+    borderWidth: 1,
+    borderColor: '#86EFAC',
+    borderRadius: 8,
+    padding: 12,
+    marginBottom: 16,
+  },
+  successText: {
+    fontSize: 14,
+    color: '#166534',
+    textAlign: 'center',
   },
   buttonContainer: {
     marginBottom: 16,

@@ -489,3 +489,179 @@ export const VerifyOTPPayloadSchema = z.object({
 });
 
 export type VerifyOTPPayload = z.infer<typeof VerifyOTPPayloadSchema>;
+
+// Retention - Send Message
+export const SendRetentionMessagePayloadSchema = z.object({
+  studentIds: z.array(z.string().uuid()).min(1).max(50),
+  subject: z.string().min(1).max(200),
+  message: z.string().min(1).max(5000),
+  includeNextClass: z.boolean().optional().default(false),
+});
+
+export type SendRetentionMessagePayload = z.infer<
+  typeof SendRetentionMessagePayloadSchema
+>;
+
+export const SendRetentionMessageResponseSchema = z.object({
+  success: z.boolean(),
+  sent: z.number().int().nonnegative(),
+  failed: z.number().int().nonnegative(),
+  errors: z
+    .array(
+      z.object({
+        studentId: z.string().uuid(),
+        email: z.string().email(),
+        error: z.string(),
+      })
+    )
+    .optional(),
+});
+
+export type SendRetentionMessageResponse = z.infer<
+  typeof SendRetentionMessageResponseSchema
+>;
+
+// Invite System
+export const InviteTypeSchema = z.enum(['student', 'lead', 'guardian']);
+export type InviteType = z.infer<typeof InviteTypeSchema>;
+
+export const InviteStatusSchema = z.enum([
+  'pending',
+  'used',
+  'expired',
+  'active',
+]);
+export type InviteStatus = z.infer<typeof InviteStatusSchema>;
+
+export const InviteSchema = z.object({
+  id: z.string().uuid(),
+  company_id: z.string().uuid(),
+  creator_id: z.string().uuid(),
+  code: z.string(),
+  is_public: z.boolean(),
+  invite_type: InviteTypeSchema,
+  student_email: z.string().email().nullable(),
+  student_phone: z.string().nullable(),
+  student_id: z.string().uuid().nullable(),
+  expires_at: z.string().nullable(),
+  used_at: z.string().nullable(),
+  status: InviteStatusSchema,
+  ip_address: z.string().nullable(),
+  user_agent: z.string().nullable(),
+  created_at: z.string(),
+  updated_at: z.string(),
+});
+
+export type Invite = z.infer<typeof InviteSchema>;
+
+export const CreateInviteSchema = z.object({
+  is_public: z.boolean().default(false),
+  invite_type: InviteTypeSchema.default('student'),
+  student_email: z.string().email().optional(),
+  student_phone: z.string().optional(),
+  student_id: z.string().uuid().optional(),
+});
+
+export type CreateInvite = z.infer<typeof CreateInviteSchema>;
+
+export const InviteResponseSchema = z.object({
+  invite_code: z.string(),
+  invite_url: z.string().url(),
+  expires_at: z.string().nullable(),
+  qr_code_url: z.string().url().optional(),
+  is_public: z.boolean(),
+});
+
+export type InviteResponse = z.infer<typeof InviteResponseSchema>;
+
+export const RegistrationTypeSchema = z.enum(['quick', 'full']);
+export type RegistrationType = z.infer<typeof RegistrationTypeSchema>;
+
+export const RegistrationStatusSchema = z.enum([
+  'pending',
+  'approved',
+  'rejected',
+  'requested_info',
+]);
+export type RegistrationStatus = z.infer<typeof RegistrationStatusSchema>;
+
+export const PendingRegistrationSchema = z.object({
+  id: z.string().uuid(),
+  invite_id: z.string().uuid(),
+  company_id: z.string().uuid(),
+  full_name: z.string(),
+  email: z.string().email(),
+  phone: z.string(),
+  birth_date: z.string().date(),
+  password_hash: z.string(),
+  cpf: z.string().nullable(),
+  rg: z.string().nullable(),
+  address_street: z.string().nullable(),
+  address_city: z.string().nullable(),
+  address_state: z.string().nullable(),
+  address_zip: z.string().nullable(),
+  emergency_contact_name: z.string().nullable(),
+  emergency_contact_phone: z.string().nullable(),
+  medical_info: z.string().nullable(),
+  previous_experience: z.string().nullable(),
+  goals: z.array(z.string()).nullable(),
+  guardian_name: z.string().nullable(),
+  guardian_email: z.string().email().nullable(),
+  guardian_phone: z.string().nullable(),
+  guardian_cpf: z.string().nullable(),
+  guardian_existing_id: z.string().uuid().nullable(),
+  registration_type: RegistrationTypeSchema,
+  status: RegistrationStatusSchema,
+  approved_as: z.enum(['student', 'lead']).nullable(),
+  requested_info_at: z.string().nullable(),
+  requested_info_message: z.string().nullable(),
+  rejection_reason: z.string().nullable(),
+  approved_at: z.string().nullable(),
+  approved_by: z.string().uuid().nullable(),
+  created_at: z.string(),
+  updated_at: z.string(),
+});
+
+export type PendingRegistration = z.infer<typeof PendingRegistrationSchema>;
+
+export const RegisterViaInviteSchema = z.object({
+  full_name: z.string().min(1),
+  email: z.string().email(),
+  phone: z.string().min(1),
+  birth_date: z.string().date(),
+  password: z.string().min(8),
+  registration_type: RegistrationTypeSchema,
+  // Optional fields for full registration
+  cpf: z.string().optional(),
+  rg: z.string().optional(),
+  address_street: z.string().optional(),
+  address_city: z.string().optional(),
+  address_state: z.string().optional(),
+  address_zip: z.string().optional(),
+  emergency_contact_name: z.string().optional(),
+  emergency_contact_phone: z.string().optional(),
+  medical_info: z.string().optional(),
+  previous_experience: z.string().optional(),
+  goals: z.array(z.string()).optional(),
+  // Guardian fields (if minor)
+  guardian_name: z.string().optional(),
+  guardian_email: z.string().email().optional(),
+  guardian_phone: z.string().optional(),
+  guardian_cpf: z.string().optional(),
+  guardian_existing_id: z.string().uuid().optional(),
+});
+
+export type RegisterViaInvite = z.infer<typeof RegisterViaInviteSchema>;
+
+export const ApproveRegistrationSchema = z.object({
+  type: z.enum(['student', 'lead']),
+  plan_id: z.string().uuid().optional(),
+  price_id: z.string().uuid().optional(),
+  adjusted_amount: z.number().int().nonnegative().optional(),
+  start_date: z.string().date().optional(),
+  graduation_id: z.string().uuid().optional(),
+  guardian_id: z.string().uuid().optional(),
+  create_guardian_invite: z.boolean().optional(),
+});
+
+export type ApproveRegistration = z.infer<typeof ApproveRegistrationSchema>;

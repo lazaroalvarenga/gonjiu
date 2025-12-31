@@ -1,9 +1,8 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useAuth } from './useAuth';
 import { Company } from '@gonjiu/types';
-import { getApiUrl } from '../src/config/api';
-
-const API_URL = getApiUrl();
+import { apiRequest } from '../src/utils/apiClient';
+import { logger } from '../src/utils/logger';
 
 export function useCompany() {
   const { user, isAuthenticated } = useAuth();
@@ -21,29 +20,20 @@ export function useCompany() {
     setError(null);
 
     try {
-      const accessToken = await getAccessToken();
-      if (!accessToken) {
-        throw new Error('Não autenticado');
-      }
-
-      const response = await fetch(`${API_URL}/companies`, {
+      const response = await apiRequest<Company>('/companies', {
         method: 'GET',
-        headers: {
-          Authorization: `Bearer ${accessToken}`,
-          'Content-Type': 'application/json',
-        },
       });
 
       if (!response.ok) {
-        const errorData = await response.json().catch(() => ({}));
-        throw new Error(errorData.error || 'Erro ao buscar empresa');
+        throw new Error('Erro ao buscar empresa');
       }
 
-      const data: Company = await response.json();
-      setCompany(data);
-    } catch (err: any) {
-      console.error('Error fetching company:', err);
-      setError(err.message || 'Erro ao carregar empresa');
+      setCompany(response.data);
+    } catch (err) {
+      const error =
+        err instanceof Error ? err : new Error('Erro ao carregar empresa');
+      logger.error('Error fetching company', error);
+      setError(error.message);
       setCompany(null);
     } finally {
       setLoading(false);
@@ -60,19 +50,4 @@ export function useCompany() {
     error,
     refetch: fetchCompany,
   };
-}
-
-async function getAccessToken(): Promise<string | null> {
-  try {
-    const AsyncStorage = (
-      await import('@react-native-async-storage/async-storage')
-    ).default;
-    const sessionData = await AsyncStorage.getItem('@gonjiu:session');
-    if (!sessionData) return null;
-    const session = JSON.parse(sessionData);
-    return session.accessToken || null;
-  } catch (error) {
-    console.error('Error getting access token:', error);
-    return null;
-  }
 }

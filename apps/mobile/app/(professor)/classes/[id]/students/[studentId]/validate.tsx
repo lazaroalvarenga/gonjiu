@@ -28,7 +28,7 @@ export default function InstructorAttendanceValidationScreen() {
     loading: checkInsLoading,
     refetch: refetchCheckIns,
   } = useAllCheckIns();
-  const { students, loading: studentsLoading } = useStudents('student');
+  const { students, loading: studentsLoading } = useStudents();
   const [updating, setUpdating] = useState(false);
 
   const student = students.find((s) => s.id === studentId);

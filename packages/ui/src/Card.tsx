@@ -1,11 +1,13 @@
 import React from 'react';
-import { View, StyleSheet, ViewStyle } from 'react-native';
+import { View, StyleSheet, ViewStyle, Pressable } from 'react-native';
+import { tokens } from './tokens';
 
 export interface CardProps {
   children: React.ReactNode;
   style?: ViewStyle;
   variant?: 'default' | 'outlined' | 'elevated';
   padding?: 'none' | 'small' | 'medium' | 'large';
+  onPress?: () => void;
 }
 
 const paddingStyleMap: Record<
@@ -20,12 +22,15 @@ const paddingStyleMap: Record<
 
 export function Card({
   children,
+  onPress,
   style,
   variant = 'default',
   padding = 'medium',
 }: CardProps) {
+  const Container = onPress ? Pressable : View;
   return (
-    <View
+    <Container
+      onPress={onPress}
       style={[
         styles.card,
         styles[variant],
@@ -34,23 +39,23 @@ export function Card({
       ]}
     >
       {children}
-    </View>
+    </Container>
   );
 }
 
 const styles = StyleSheet.create({
   card: {
-    borderRadius: 12,
+    borderRadius: tokens.borderRadius.large,
   },
   default: {
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#E5E7EB',
+    borderColor: '#FFFFFF',
   },
   outlined: {
     backgroundColor: 'transparent',
     borderWidth: 1,
-    borderColor: '#E5E7EB',
+    borderColor: '#E8E8E8',
   },
   elevated: {
     backgroundColor: '#FFFFFF',

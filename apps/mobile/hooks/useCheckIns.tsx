@@ -1,9 +1,8 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useAuth } from './useAuth';
 import { CheckIn } from '@gonjiu/types';
-import { getApiUrl } from '../src/config/api';
-
-const API_URL = getApiUrl();
+import { checkInsService } from '../src/services/api';
+import { logger } from '../src/utils/logger';
 
 export interface CheckInWithClass extends CheckIn {
   class_occurrences?: {

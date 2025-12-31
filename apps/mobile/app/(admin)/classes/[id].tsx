@@ -194,11 +194,7 @@ export default function AdminClassDetailsScreen() {
   if (classLoading) {
     return (
       <Screen style={styles.container}>
-        <Header
-          title="Detalhes da Aula"
-          showBackButton
-          onBackPress={() => router.back()}
-        />
+        <Header />
         <LoadingBar visible={true} />
         <View style={styles.loadingContainer}>
           <ActivityIndicator size="large" color="#111827" />
@@ -210,11 +206,7 @@ export default function AdminClassDetailsScreen() {
   if (classError || !classData) {
     return (
       <Screen style={styles.container}>
-        <Header
-          title="Detalhes da Aula"
-          showBackButton
-          onBackPress={() => router.back()}
-        />
+        <Header />
         <View style={styles.errorContainer}>
           <Ionicons name="alert-circle-outline" size={48} color="#9CA3AF" />
           <Text style={styles.errorText}>
@@ -223,7 +215,7 @@ export default function AdminClassDetailsScreen() {
           <Button
             title="Tentar novamente"
             onPress={refetch}
-            variant="secondary"
+            kind="secondary"
             style={styles.retryButton}
           />
         </View>
@@ -233,11 +225,7 @@ export default function AdminClassDetailsScreen() {
 
   return (
     <Screen style={styles.container}>
-      <Header
-        title="Detalhes da Aula"
-        showBackButton
-        onBackPress={() => router.back()}
-      />
+      <Header />
       <LoadingBar visible={updatingClass} />
       <ScrollView
         style={styles.scrollView}
@@ -393,7 +381,7 @@ export default function AdminClassDetailsScreen() {
             loading={updatingClass}
             disabled={!hasChanges}
             fullWidth
-            variant="primary"
+            kind="primary"
             style={styles.saveButton}
           />
           <Button
@@ -401,7 +389,7 @@ export default function AdminClassDetailsScreen() {
             onPress={handleDeactivate}
             loading={updatingClass}
             fullWidth
-            variant={active ? 'secondary' : 'primary'}
+            kind={active ? 'secondary' : 'primary'}
             style={styles.deactivateButton}
           />
         </View>

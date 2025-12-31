@@ -10,6 +10,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getApiUrl } from '../src/config/api';
 import { STORAGE_KEYS } from '../src/constants';
 import { logger } from '../src/utils/logger';
+import { sessionExpiredEmitter } from '../src/utils/errorHandler';
 
 const API_URL = getApiUrl();
 
@@ -24,6 +25,7 @@ interface User {
   emergency_contact_name?: string | null;
   emergency_contact_phone?: string | null;
   medical_notes?: string | null;
+  status?: 'pending' | 'active' | 'rejected' | 'suspended';
 }
 
 interface Session {
@@ -59,6 +61,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     // Load session from storage on mount
     loadSession();
+
+    // Listen for session expiration events
+    const unsubscribe = sessionExpiredEmitter.onSessionExpired(() => {
+      // Clear user state immediately when session expires
+      setUser(null);
+      setAvatarUrl(null);
+      // Navigation will be handled by the useEffect below
+    });
+
+    return () => {
+      unsubscribe();
+    };
   }, []);
 
   useEffect(() => {
@@ -68,12 +82,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const isAuthenticated = !!user;
     const currentRoute = segments[0];
 
-    // Don't redirect if already on login/otp screens
+    // Don't redirect if already on public screens (login, invite, etc.)
     if (
       !isAuthenticated &&
       currentRoute !== 'login' &&
       currentRoute !== 'login-otp' &&
-      currentRoute !== 'user-not-found'
+      currentRoute !== 'user-not-found' &&
+      currentRoute !== 'invite' &&
+      currentRoute !== 'pending-approval'
     ) {
       // Redirect to login if not authenticated
       router.replace('/login');
@@ -117,6 +133,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
               emergency_contact_name: profile.emergency_contact_name,
               emergency_contact_phone: profile.emergency_contact_phone,
               medical_notes: profile.medical_notes,
+              status: profile.status || 'active',
             });
             setAvatarUrl(profile.avatar_url || null);
           } else {
@@ -170,6 +187,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             emergency_contact_name: profile.emergency_contact_name,
             emergency_contact_phone: profile.emergency_contact_phone,
             medical_notes: profile.medical_notes,
+            status: profile.status || 'active',
           });
         }
         setAvatarUrl(profile.avatar_url || null);
@@ -222,6 +240,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           full_name: profile.full_name,
           phone: profile.phone,
           birth_date: profile.birth_date,
+          status: profile.status || 'active',
         });
         setAvatarUrl(profile.avatar_url || null);
       }

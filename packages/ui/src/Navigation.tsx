@@ -7,7 +7,6 @@ import {
   ViewStyle,
 } from 'react-native';
 import { Text } from './Text';
-
 // Role type - defined locally to avoid dependency on @gonjiu/types
 export type Role = 'student' | 'guardian' | 'admin' | 'professor';
 
@@ -105,6 +104,12 @@ const getDefaultItemsByRole = (role: Role): NavigationItem[] => {
           icon: 'help-circle-outline',
           route: '/(student)/support',
         },
+        {
+          id: 'logout',
+          label: 'Sair',
+          icon: 'log-out-outline',
+          route: '/logout',
+        },
       ];
 
     case 'guardian':
@@ -139,6 +144,12 @@ const getDefaultItemsByRole = (role: Role): NavigationItem[] => {
           icon: 'help-circle-outline',
           route: '/(guardian)/support',
         },
+        {
+          id: 'logout',
+          label: 'Sair',
+          icon: 'log-out-outline',
+          route: '/logout',
+        },
       ];
 
     case 'professor':
@@ -166,6 +177,12 @@ const getDefaultItemsByRole = (role: Role): NavigationItem[] => {
           label: 'Suporte',
           icon: 'help-circle-outline',
           route: '/(professor)/support',
+        },
+        {
+          id: 'logout',
+          label: 'Sair',
+          icon: 'log-out-outline',
+          route: '/logout',
         },
       ];
 
@@ -206,6 +223,12 @@ const getDefaultItemsByRole = (role: Role): NavigationItem[] => {
           label: 'Configurações',
           icon: 'settings-outline',
           route: '/(admin)/settings',
+        },
+        {
+          id: 'logout',
+          label: 'Sair',
+          icon: 'log-out-outline',
+          route: '/logout',
         },
       ];
 
@@ -263,11 +286,7 @@ interface NavigationButtonProps {
 
 function NavigationButton({ item, onPress }: NavigationButtonProps) {
   return (
-    <TouchableOpacity
-      style={styles.button}
-      onPress={onPress}
-      activeOpacity={0.7}
-    >
+    <TouchableOpacity style={styles.button} onPress={onPress}>
       <View style={styles.iconContainer}>
         <Ionicons
           name={item.icon as keyof typeof Ionicons.glyphMap}
@@ -291,31 +310,32 @@ function NavigationButton({ item, onPress }: NavigationButtonProps) {
 
 const styles = StyleSheet.create({
   container: {
-    paddingVertical: 16,
+    paddingVertical: 12,
   },
   scrollContent: {
-    paddingHorizontal: 24,
-    gap: 12,
+    paddingHorizontal: 16,
+    gap: 8,
   },
   button: {
+    borderWidth: 1,
+    borderColor: '#E8E8E8',
+    backgroundColor: '#E8E8E8',
+    paddingVertical: 8,
+    paddingHorizontal: 14,
+    borderRadius: 999,
+    flexDirection: 'row',
+    gap: 8,
     alignItems: 'center',
     justifyContent: 'center',
-    minWidth: 80,
-    paddingVertical: 12,
-    paddingHorizontal: 16,
-    backgroundColor: '#FFFFFF',
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: '#E5E7EB',
   },
   iconContainer: {
     position: 'relative',
-    marginBottom: 8,
   },
   label: {
-    fontSize: 12,
-    color: '#111827',
-    textAlign: 'center',
+    fontSize: 14,
+    fontWeight: '500',
+    lineHeight: 20,
+    color: '#000000',
   },
   badge: {
     position: 'absolute',

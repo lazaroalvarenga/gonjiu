@@ -33,7 +33,7 @@ interface GraduationHistoryItem {
 export default function InstructorStudentProgressScreen() {
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { students, loading: studentsLoading } = useStudents('student');
+  const { students, loading: studentsLoading } = useStudents();
   const { checkIns, loading: checkInsLoading } = useAllCheckIns();
   const [graduationHistory, setGraduationHistory] = useState<
     GraduationHistoryItem[]
@@ -359,7 +359,7 @@ export default function InstructorStudentProgressScreen() {
           title="Validar Progressão"
           onPress={() => setShowPromoteModal(true)}
           fullWidth
-          variant="primary"
+          kind="primary"
           style={styles.validateButton}
         />
 
@@ -499,13 +499,13 @@ export default function InstructorStudentProgressScreen() {
                   setSelectedGraduation(null);
                   setNotes('');
                 }}
-                variant="secondary"
+                kind="secondary"
                 style={styles.modalButton}
               />
               <Button
                 title="Validar"
                 onPress={handlePromote}
-                variant="primary"
+                kind="primary"
                 style={styles.modalButton}
                 disabled={!selectedGraduation || promoting}
               />

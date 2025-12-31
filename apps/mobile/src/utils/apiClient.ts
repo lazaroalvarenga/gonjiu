@@ -127,7 +127,31 @@ export async function apiRequest<T = any>(
       throw new Error(errorDetails.message);
     }
 
-    const data = await response.json();
+    // Handle 204 No Content (common for DELETE requests)
+    if (response.status === 204) {
+      return {
+        data: null,
+        status: response.status,
+        ok: response.ok,
+      };
+    }
+
+    // Check if response has content
+    const contentType = response.headers.get('content-type');
+    const hasContent = contentType && contentType.includes('application/json');
+
+    let data = null;
+    if (hasContent) {
+      const text = await response.text();
+      if (text) {
+        try {
+          data = JSON.parse(text);
+        } catch {
+          data = text;
+        }
+      }
+    }
+
     return {
       data,
       status: response.status,

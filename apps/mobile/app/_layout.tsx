@@ -26,6 +26,8 @@ export default function RootLayout() {
             <Stack.Screen name="login" />
             <Stack.Screen name="login-otp" />
             <Stack.Screen name="user-not-found" />
+            <Stack.Screen name="pending-approval" />
+            <Stack.Screen name="invite/[code]" />
             <Stack.Screen name="(student)" />
             <Stack.Screen name="(admin)" />
             <Stack.Screen name="(professor)" />

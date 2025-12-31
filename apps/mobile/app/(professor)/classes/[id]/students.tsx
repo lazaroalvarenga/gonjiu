@@ -35,7 +35,7 @@ export default function InstructorClassStudentsScreen() {
     loading: checkInsLoading,
     refetch: refetchCheckIns,
   } = useAllCheckIns();
-  const { students, loading: studentsLoading } = useStudents('student');
+  const { students, loading: studentsLoading } = useStudents();
   const [markingPresence, setMarkingPresence] = useState<string | null>(null);
 
   // Filter students with active subscriptions (simplified - all students for now)

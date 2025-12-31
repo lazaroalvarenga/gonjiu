@@ -1,0 +1,207 @@
+{
+  "version": "1.3",
+  "style_name": "Matte Diorama Isometric C4D/Redshift (Locked, No Base Plate)",
+  "author": "smammar",
+
+  "subject": {
+    "title": "Convite ou Notificação",
+    "description": "Um objeto representando convite ou notificação estilo diorama isométrico. Pode ser um envelope, um sino de notificação, um megafone, um cartão de convite, ou um símbolo de mensagem/convite. Design limpo e minimalista, adequado para uso como ícone representando a ação de convidar aluno. não adicione texto na imagem.",
+    "category": "object"
+  },
+
+  "composition": {
+    "pose_or_layout": "isometric",
+    "scale": "medium",
+    "framing": "centered",
+    "base_plate": { "enabled": false },
+    "background": "transparent"
+  },
+
+  "camera": {
+    "projection": "orthographic_like",
+    "angle_deg": 38,
+    "azimuth_deg": 35,
+    "distance": "auto_fit",
+    "fov_deg": 22,
+    "focus": "entire_subject",
+    "lens_distortion": 0,
+    "lock_iso_angle": true,
+    "prevent_perspective_warp": true,
+    "c4d_camera": {
+      "sensor_mm": 36,
+      "focal_length_mm": 80,
+      "aperture_f": 8.0,
+      "enable_dof": false,
+      "film_offset": { "x": 0, "y": 0 }
+    }
+  },
+
+  "geometry": {
+    "poly_density": "low_mid",
+    "edge_bevel": 0.02,
+    "corner_rounding": "consistent",
+    "proportion_style": "toy_miniature",
+    "subdivision": { "viewport": 0, "render": 1, "keep_creases": true },
+    "detail_policy": {
+      "micro_details": "avoid",
+      "paneling": "broad_simplified",
+      "repeatable_modules": true
+    }
+  },
+
+  "materials": {
+    "force_override": true,
+    "global_finish": "matte",
+    "use_textures": false,
+    "disallow_fur_or_hair": true,
+    "allow_only_flat_shaders": true,
+    "ao_contact_darkening": 0.35,
+    "rs_standard": {
+      "model": "GGX",
+      "base_color_mode": "flat",
+      "base_weight": 1.0,
+      "roughness": 0.95,
+      "specular_weight": 0.02,
+      "specular_ior": 1.45,
+      "sheen_weight": 0.0,
+      "metalness": 0.0,
+      "sss_weight": 0.03,
+      "coat_weight": 0.0
+    },
+    "palette": {
+      "mode": "natural_neutral_with_soft_accents",
+      "primary": "#E8DCC6",
+      "secondary": "#6B9BD1",
+      "accent": "#E67E5A",
+      "foliage": "#4A8B5F",
+      "stone": "#C4B5A0",
+      "metal_grey": "#7A8FA3",
+      "warm_neutral": "#F0E4D0",
+      "cool_neutral": "#8BB3D4"
+    }
+  },
+
+  "lighting": {
+    "rig_locked": true,
+    "disable_auto_hdr_bias": true,
+    "key": {
+      "type": "area",
+      "shape": "rect",
+      "elevation_deg": 55,
+      "azimuth_deg": 25,
+      "intensity": 35,
+      "exposure_ev": 0,
+      "size": 150
+    },
+    "fill": {
+      "type": "area",
+      "shape": "rect",
+      "elevation_deg": 15,
+      "azimuth_deg": -120,
+      "intensity": 12,
+      "size": 220
+    },
+    "rim": {
+      "type": "area",
+      "shape": "strip",
+      "elevation_deg": 40,
+      "azimuth_deg": -35,
+      "intensity": 10,
+      "size": 100
+    },
+    "environment": {
+      "type": "none",
+      "hdr": "none",
+      "strength": 0,
+      "rotation_deg": 0
+    },
+    "shadows": { "softness": 0.9, "drop_shadow": "under_subject_soft" },
+    "glow_backlight": { "enabled": true, "radius": 1.2, "intensity": 0.5 }
+  },
+
+  "shading": {
+    "gradient_wrap": 0.35,
+    "highlight_band_softness": 0.7,
+    "occlusion_depth": 0.5,
+    "edge_darkening": 0.18
+  },
+
+  "render": {
+    "engine": "redshift",
+    "output_resolution": { "width": 3072, "height": 3072 },
+    "color_management": {
+      "working_space": "ACEScg",
+      "view_transform": "sRGB",
+      "gamma": 2.2,
+      "exposure": 0.1
+    },
+    "redshift_settings": {
+      "unified_sampling": {
+        "min_samples": 16,
+        "max_samples": 512,
+        "adaptive_error_threshold": 0.01
+      },
+      "ray_depth": { "reflection": 2, "refraction": 0, "gi": 2, "total": 6 },
+      "gi": {
+        "primary_engine": "BruteForce",
+        "secondary_engine": "IrradiancePointCloud",
+        "num_bounces": 2
+      },
+      "dome_importance_sampling": false,
+      "bucket_size": 256,
+      "optix_denoiser": { "enabled": true, "strength": 0.25 },
+      "clamp_samples": true
+    },
+    "physical_fallback": {
+      "aa": { "min": -2, "max": 4, "threshold": 0.03 },
+      "gi": { "primary": "QMC", "secondary": "LightMapping", "bounces": 2 },
+      "ambient_occlusion": { "enabled": true, "distance": 20, "strength": 0.5 }
+    }
+  },
+
+  "post": {
+    "vignette_strength": 0.25,
+    "bloom": 0.0,
+    "contrast": 0.06,
+    "film_grain": 0.0,
+    "sharpen": 0.0,
+    "rs_aovs": [
+      "beauty",
+      "diffuse_lighting",
+      "specular",
+      "gi",
+      "ao",
+      "emission"
+    ]
+  },
+
+  "constraints": {
+    "do_not": [
+      "no photoreal microtextures or scratches",
+      "no glossy reflections",
+      "no harsh specular highlights",
+      "no extreme perspective distortion",
+      "no busy backgrounds or text labels",
+      "no fur/hair systems",
+      "no readable text or letters on envelope or card",
+      "no people or human figures"
+    ],
+    "consistency_rules": [
+      "uniform detail scale across parts",
+      "all edges beveled with similar radius",
+      "accents limited to small areas (≤10%)",
+      "keep depth of field neutral; full scene in focus",
+      "no base plate",
+      "icon should be recognizable at small sizes",
+      "invite object should be simple and iconic"
+    ]
+  },
+
+  "quality_targets": {
+    "silhouette_readability": "high",
+    "value_separation": "moderate",
+    "color_harmony": "analogous_or_neutral_plus_single_accent",
+    "shadow_cleanliness": "creamy_soft",
+    "edge_glow": "subtle"
+  }
+}

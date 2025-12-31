@@ -110,7 +110,27 @@ export async function fetchWithTimeout(
 }
 
 /**
+ * Event emitter for session expiration
+ * This allows non-React code to notify React components
+ */
+class SessionExpiredEventEmitter {
+  private listeners: Set<() => void> = new Set();
+
+  onSessionExpired(callback: () => void) {
+    this.listeners.add(callback);
+    return () => this.listeners.delete(callback);
+  }
+
+  emitSessionExpired() {
+    this.listeners.forEach((callback) => callback());
+  }
+}
+
+export const sessionExpiredEmitter = new SessionExpiredEventEmitter();
+
+/**
  * Handle 401 errors globally - redirect to login
+ * This function clears the session and forces navigation to login
  */
 export async function handleUnauthorized() {
   const AsyncStorage = (
@@ -121,13 +141,22 @@ export async function handleUnauthorized() {
   const { STORAGE_KEYS } = await import('../constants');
   await AsyncStorage.removeItem(STORAGE_KEYS.SESSION);
 
-  // Show alert
-  Alert.alert('Sessão Expirada', 'Sua sessão expirou. Faça login novamente.', [
-    {
-      text: 'OK',
-      onPress: () => {
-        // Navigation will be handled by useAuth hook
+  // Emit event to notify useAuth hook
+  sessionExpiredEmitter.emitSessionExpired();
+
+  // Show alert and redirect
+  // The alert is non-blocking, so navigation happens immediately
+  Alert.alert(
+    'Sessão Expirada',
+    'Sua sessão expirou. Faça login novamente.',
+    [
+      {
+        text: 'OK',
+        onPress: () => {
+          // Navigation is already handled by useAuth hook
+        },
       },
-    },
-  ]);
+    ],
+    { cancelable: false } // Prevent dismissing without action
+  );
 }
